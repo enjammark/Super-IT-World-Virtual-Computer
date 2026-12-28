@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/api/auth",
+      "destination": "https://super-it-world-q6wwcr2rt-iknow1.vercel.app/api/auth"
+    },
+    {
+      "source": "/api/lab",
+      "destination": "https://super-it-world-q6wwcr2rt-iknow1.vercel.app/api/lab"
+    },
+    {
+      "source": "/api/viewer-frame",
+      "destination": "https://super-it-world-q6wwcr2rt-iknow1.vercel.app/api/viewer-frame"
+    },
+    {
+      "source": "/api/ai",
+      "destination": "https://super-it-world-q6wwcr2rt-iknow1.vercel.app/api/ai"
+    }
+  ]
+}
