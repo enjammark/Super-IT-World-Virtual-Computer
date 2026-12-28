@@ -1,0 +1,10 @@
+{
+  "app_name": "Super IT World Virtual Lab",
+  "environment": "owner-admin-sandbox",
+  "max_user_vms": 8,
+  "default_vcpu": 1,
+  "default_memory_mb": 2048,
+  "session_timeout_minutes": 30,
+  "maintenance_mode": false,
+  "allow_new_requests": true
+}
