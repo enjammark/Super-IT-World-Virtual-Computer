@@ -79,7 +79,7 @@ grant all on public.user_plugin_installs to service_role;
 drop policy if exists "users manage their own plugin installs" on public.user_plugin_installs;
 create policy "users manage their own approved plugin installs" on public.user_plugin_installs for all to authenticated using(auth.uid()=user_id) with check(auth.uid()=user_id and exists(select 1 from public.plugin_catalog p where p.slug=plugin_slug and p.approved=true));
 create or replace function public.claim_next_vm_request()
-returns setof public.vm_requests language plpgsql security definer set search_path=public,pg_temp
+returns setof public.vm_requests language plpgsql security definer set search_path=pg_catalog,public,pg_temp
 as $$
 declare v_request public.vm_requests;
 begin
