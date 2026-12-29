@@ -148,12 +148,12 @@ async function runDedicatedTerminal(which){
  const button=$(admin?"adminTerminalRun":"personalTerminalRun");
  const command=input.value.trim(); if(!command||button.disabled)return;
  input.value=""; button.disabled=true;
- output.textContent+="\\n\\n"+(admin?"admin@siw:~$ ":"owner@siw:~$ ")+command+"\\nRunning…";
+ output.textContent+="\n\n"+(admin?"admin@siw:~$ ":"owner@siw:~$ ")+command+"\nRunning…";
  output.scrollTop=output.scrollHeight;
  try{
   const d=await api("/api/terminal",{method:"POST",body:JSON.stringify({terminal:which,command})});
-  const result=(d.stdout||"")+(d.stderr?((d.stdout?"\\n":"")+d.stderr):"");
-  output.textContent=output.textContent.replace("Running…",result||"(no output)")+"\\n"+(d.exitCode===0?"✓ exit 0":"✕ exit "+d.exitCode);
+  const result=(d.stdout||"")+(d.stderr?((d.stdout?"\n":"")+d.stderr):"");
+  output.textContent=output.textContent.replace("Running…",result||"(no output)")+"\n"+(d.exitCode===0?"✓ exit 0":"✕ exit "+d.exitCode);
  }catch(e){output.textContent=output.textContent.replace("Running…","ERROR: "+e.message);}
  finally{button.disabled=false;input.focus();output.scrollTop=output.scrollHeight;}
 }
