@@ -4,7 +4,7 @@ import { mkdir } from "node:fs/promises";
 await mkdir("vendor", { recursive: true });
 
 await build({
-  entryPoints: ["node_modules/@novnc/novnc/core/rfb.js"],
+  entryPoints: ["./node_modules/@novnc/novnc/core/rfb.js"],
   bundle: true,
   format: "esm",
   platform: "browser",
