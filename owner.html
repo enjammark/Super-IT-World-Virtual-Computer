@@ -107,7 +107,7 @@ async function loadFleet(){
  $("fleetCount").textContent="Refreshing…";
  try{const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"list"})});fleetRender(d);$("fleetCommandOutput").textContent=d.note||("Found "+fleetInventory.length+" registered user sandboxes.");await loadPersonalVmFleet();}
  catch(e){$("fleetCommandOutput").textContent="Could not load sandbox inventory: "+e.message;$("userSandboxList").textContent=e.message}
- finally{fleetLoading=false}
+ finally{fleetLoading=false;await loadPersonalVmFleet();}
 }
 $("refreshPersonalVmFleet").addEventListener("click",loadPersonalVmFleet);
 $("personalVmFleet").addEventListener("click",async e=>{
