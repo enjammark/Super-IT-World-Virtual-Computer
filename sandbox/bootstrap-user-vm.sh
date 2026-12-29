@@ -9,7 +9,9 @@ echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.
 sudo apt-get update
 sudo apt-get install -y google-chrome-stable
 sudo install -d -m 0755 /var/lib/siw
-cat >/usr/local/bin/siw-start-desktop <<'DESKTOP'
+sudo rm -f /var/lib/siw/bootstrap-complete /var/lib/siw/bootstrap-failed
+trap 'rc=$?; printf "%s\\n" "$rc" | sudo tee /var/lib/siw/bootstrap-failed >/dev/null; exit "$rc"' ERR
+sudo tee /usr/local/bin/siw-start-desktop >/dev/null <<'DESKTOP'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 export DISPLAY=:0
@@ -26,7 +28,7 @@ sleep 2
 if ! pgrep -af '[g]oogle-chrome' >/dev/null 2>&1; then nohup google-chrome-stable --no-sandbox --disable-dev-shm-usage --no-first-run --no-default-browser-check --start-maximized >/tmp/siw-chrome.log 2>&1 </dev/null & fi
 echo "SIW_DESKTOP_READY"
 DESKTOP
-chmod +x /usr/local/bin/siw-start-desktop
+sudo chmod +x /usr/local/bin/siw-start-desktop
 /usr/local/bin/siw-start-desktop
-touch /var/lib/siw/bootstrap-complete
+sudo touch /var/lib/siw/bootstrap-complete
 echo "SIW_BOOTSTRAP_COMPLETE"
