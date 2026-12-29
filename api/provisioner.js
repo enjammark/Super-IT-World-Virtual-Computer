@@ -13,6 +13,10 @@ async function processOne(){
  if(!request?.id)return {processed:false,message:"No pending VM requests."};
  const userId=request.user_id,name="siw-user-"+userId.replace(/-/g,"").slice(0,20),region=process.env.SIW_SANDBOX_REGION||"bom1";
  try{
+  const existing=await db("user_vms?select=id&user_id=eq."+encodeURIComponent(userId)+"&limit=1");
+  const active=await db("user_vms?select=id&status=in.(provisioning,ready,stopped)&limit=1000");
+  const capacity=Math.max(1,Math.min(100,Number(process.env.SIW_MAX_USER_VMS||8)));
+  if(!existing.length&&active.length>=capacity){await patchRequest(request.id,{status:"pending",lease_until:new Date(Date.now()+10*60*1000).toISOString(),last_error:"Virtual Lab capacity is full; request remains queued."});return {processed:true,ready:false,queued:true,message:"Current VM capacity is full. Your request remains safely queued."};}
   const box=await Sandbox.getOrCreate({name,resume:true,region,resources:{vcpus:1},ports:[8080,8081],persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},env:{SIW_VNC_PASSWORD:password(userId)},tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-provisioner"},
    onCreate:async sbx=>{await sbx.fs.writeFile("/tmp/siw-bootstrap-user-vm.sh",USER_VM_BOOTSTRAP);const c=await sbx.runCommand({cmd:"bash",args:["-lc","chmod +x /tmp/siw-bootstrap-user-vm.sh && nohup bash /tmp/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null &"],detached:true});if(c.exitCode!==null&&c.exitCode!==0)throw Error("Bootstrap launch failed")},
    onResume:async sbx=>{await sbx.runCommand({cmd:"bash",args:["-lc","if [ -x /usr/local/bin/siw-start-desktop ]; then nohup /usr/local/bin/siw-start-desktop >/tmp/siw-desktop.log 2>&1 </dev/null & fi"],detached:true})}

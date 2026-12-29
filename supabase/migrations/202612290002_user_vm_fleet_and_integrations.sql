@@ -76,7 +76,7 @@ as $$
 declare v_request public.vm_requests;
 begin
  select * into v_request from public.vm_requests
- where status='pending' or (status='provisioning' and (lease_until is null or lease_until<now()))
+ where (status='pending' or status='provisioning') and (lease_until is null or lease_until<now())
  order by created_at limit 1 for update skip locked;
  if not found then return; end if;
  update public.vm_requests set status='provisioning',attempt_count=attempt_count+1,lease_until=now()+interval '4 minutes',updated_at=now()
