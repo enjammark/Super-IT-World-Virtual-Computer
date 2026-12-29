@@ -5,7 +5,7 @@ const json=(r,s,d)=>{r.statusCode=s;r.setHeader("Content-Type","application/json
 function matches(a,b){if(!a||!b)return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 function password(id){const k=process.env.SIW_VNC_MASTER_SECRET;if(!k)throw Error("VNC master secret missing");return createHmac("sha256",k).update(id).digest("base64url").slice(0,8)}
 function cfg(){const u=process.env.SUPABASE_URL,k=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;if(!u||!k)throw Error("Supabase server credentials missing");return {u:u.replace(/\/$/,""),k}}
-async function db(path,opt={}){const {u,k}=cfg(),r=await fetch(u+"/rest/v1/"+path,{...opt,headers:{apikey:k,Authorization:"Bearer "+k,"Content-Type":"application/json",...(opt.headers||{})},cache:"no-store"}),t=await r.text();if(!r.ok)throw Error("Database "+r.status+": "+t.slice(0,300));return t?JSON.parse(t):null}
+async function db(path,opt={}){const {u,k}=cfg(),r=await fetch(u+"/rest/v1/"+path,{...opt,headers:{apikey:k,...(k.startsWith("sb_secret_")?{}:{Authorization:"Bearer "+k}),"Content-Type":"application/json",...(opt.headers||{})},cache:"no-store"}),t=await r.text();if(!r.ok)throw Error("Database "+r.status+": "+t.slice(0,300));return t?JSON.parse(t):null}
 async function patchRequest(id,body){return db("vm_requests?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({...body,updated_at:new Date().toISOString()})})}
 async function saveVm(body){return db("user_vms?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body)})}
 async function processOne(){
