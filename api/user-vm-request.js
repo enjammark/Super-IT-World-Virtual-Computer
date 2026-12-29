@@ -14,7 +14,7 @@ export default async function handler(req,res){
   ]);
   const requests=await pair[0].json(),vms=await pair[1].json();if(!pair[0].ok||!pair[1].ok)return send(res,502,{error:"Could not load your workspace status"});
   const request=Array.isArray(requests)?requests[0]||null:null,vm=Array.isArray(vms)?vms[0]||null:null;
-  if(req.method==="GET")return send(res,200,{request,vm});
+  if(req.method==="GET"){if((request&&["pending","provisioning"].includes(request.status))||(vm&&vm.status==="provisioning")){const site=process.env.PUBLIC_SITE_URL,secret=process.env.PROVISIONER_SECRET;if(site&&secret){try{await fetch(new URL("/api/provisioner",site),{method:"POST",headers:{Authorization:"Bearer "+secret},signal:AbortSignal.timeout(45000),cache:"no-store"})}catch{}}}return send(res,200,{request,vm});}
   if(vm)return send(res,409,{request,vm,message:"Your personal VM is already assigned"});
   const b=req.body&&typeof req.body==="object"?req.body:{};if(b.action!=="request")return send(res,400,{error:"Unknown request action"});
   const ins=await fetch(root+"/rest/v1/vm_requests",{method:"POST",headers:{...headers,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,status:"pending"})});
