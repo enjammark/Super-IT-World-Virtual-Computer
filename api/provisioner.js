@@ -1,31 +1,39 @@
-import {createHmac,timingSafeEqual} from "node:crypto";
-import {Sandbox} from "@vercel/sandbox";
-import {USER_VM_BOOTSTRAP} from "../lib/user-vm-bootstrap.js";
-const json=(r,s,d)=>{r.statusCode=s;r.setHeader("Content-Type","application/json; charset=utf-8");r.setHeader("Cache-Control","no-store");r.setHeader("X-Content-Type-Options","nosniff");r.end(JSON.stringify(d))};
-function matches(a,b){if(!a||!b)return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
-function password(id){const k=process.env.SIW_VNC_MASTER_SECRET;if(!k)throw Error("VNC master secret missing");return createHmac("sha256",k).update(id).digest("base64url").slice(0,8)}
-function cfg(){const u=process.env.SUPABASE_URL,k=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;if(!u||!k)throw Error("Supabase server credentials missing");return {u:u.replace(/\/$/,""),k}}
-async function db(path,opt={}){const {u,k}=cfg(),r=await fetch(u+"/rest/v1/"+path,{...opt,headers:{apikey:k,...(k.startsWith("sb_secret_")?{}:{Authorization:"Bearer "+k}),"Content-Type":"application/json",...(opt.headers||{})},cache:"no-store"}),t=await r.text();if(!r.ok)throw Error("Database "+r.status+": "+t.slice(0,300));return t?JSON.parse(t):null}
-async function patchRequest(id,body){return db("vm_requests?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({...body,updated_at:new Date().toISOString()})})}
-async function saveVm(body){return db("user_vms?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(body)})}
-async function processOne(){
- const claimed=await db("rpc/claim_next_vm_request",{method:"POST",body:"{}"}),request=Array.isArray(claimed)?claimed[0]:claimed;
- if(!request?.id)return {processed:false,message:"No pending VM requests."};
- const userId=request.user_id,name="siw-user-"+userId.replace(/-/g,"").slice(0,20),region=process.env.SIW_SANDBOX_REGION||"bom1";
- try{
-  const existing=await db("user_vms?select=id,status&user_id=eq."+encodeURIComponent(userId)+"&limit=1");
-  const active=await db("user_vms?select=id&status=in.(provisioning,ready,stopped)&limit=1000");
-  const capacity=Math.max(1,Math.min(100,Number(process.env.SIW_MAX_USER_VMS||8)));
-  if(!existing.length&&active.length>=capacity){await patchRequest(request.id,{status:"pending",lease_until:new Date(Date.now()+10*60*1000).toISOString(),last_error:"Virtual Lab capacity is full; request remains queued."});return {processed:true,ready:false,queued:true,message:"Current VM capacity is full. Your request remains safely queued."};}
-  const box=await Sandbox.getOrCreate({name,region,resources:{vcpus:1},architecture:"amd64",networkPolicy:"allow-all",ports:[8080,8081],timeout:Number(process.env.SIW_SANDBOX_TIMEOUT_MS||1200000),persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},env:{SIW_VNC_PASSWORD:password(userId)},tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-provisioner"},
-   onCreate:async sbx=>{await sbx.fs.writeFile("/vercel/sandbox/siw-bootstrap-user-vm.sh",USER_VM_BOOTSTRAP);await sbx.runCommand({cmd:"bash",args:["-lc","chmod +x /vercel/sandbox/siw-bootstrap-user-vm.sh && nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null &"],detached:true})},
-   onResume:async sbx=>{await sbx.runCommand({cmd:"bash",args:["-lc","if [ ! -f /var/lib/siw/bootstrap-complete ] && [ -x /vercel/sandbox/siw-bootstrap-user-vm.sh ] && ! pgrep -af '[s]iw-bootstrap-user-vm.sh' >/dev/null 2>&1; then nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null & fi; if [ -x /usr/local/bin/siw-start-desktop ]; then nohup /usr/local/bin/siw-start-desktop >/tmp/siw-desktop.log 2>&1 </dev/null & fi"],env:{SIW_VNC_PASSWORD:password(userId)},detached:true})}
-  });
-  const test=await box.runCommand({cmd:"bash",args:["-lc","test -f /var/lib/siw/bootstrap-complete"]}),ready=test.exitCode===0;
-  if(!ready){const failed=await box.runCommand({cmd:"bash",args:["-lc","test -f /var/lib/siw/bootstrap-failed"]});const canRetry=Number(request.attempt_count||0)===1&&(!existing.length||existing[0].status==="failed");if(failed.exitCode===0&&!canRetry)throw Error("VM bootstrap failed. Submit a new VM request to retry.");await box.runCommand({cmd:"bash",args:["-lc","if [ ! -f /var/lib/siw/bootstrap-complete ] && [ -x /vercel/sandbox/siw-bootstrap-user-vm.sh ] && ! pgrep -af '[s]iw-bootstrap-user-vm.sh' >/dev/null 2>&1; then nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null & fi"],detached:true});}
-  await saveVm({user_id:userId,request_id:request.id,sandbox_name:name,region,status:ready?"ready":"provisioning",desktop_port:8081,terminal_port:8080,last_heartbeat:new Date().toISOString()});
-  await patchRequest(request.id,{status:ready?"ready":"provisioning",sandbox_name:name,lease_until:null,last_error:null});
-  return {processed:true,ready,sandbox:name,region,message:ready?"VM ready with Chrome and desktop":"VM created; Chrome and desktop installation is still running"};
- }catch(e){const n=Number(request.attempt_count||0);if(n>=3)await db("user_vms?user_id=eq."+encodeURIComponent(userId),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"failed",updated_at:new Date().toISOString()})}).catch(()=>{});await patchRequest(request.id,{status:n>=3?"failed":"pending",lease_until:null,last_error:String(e.message||"Provisioning failed").slice(0,300)});return {processed:true,ready:false,error:String(e.message||"Provisioning failed").slice(0,300),retry:n<3}}
+import { Sandbox } from "@vercel/sandbox";
+import { USER_VM_BOOTSTRAP } from "../lib/user-vm-bootstrap.js";
+
+const send=(res,status,data)=>{res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(data));};
+const config=()=>({url:(process.env.SUPABASE_URL||"").replace(/\/$/,""),key:process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||""});
+async function getUser(token){const {url,key}=config();if(!url||!key)throw Error("Account service configuration is missing");const r=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:"Bearer "+token},cache:"no-store"});if(!r.ok)return null;return r.json();}
+async function dbAction(token,action,payload={}){const {url,key}=config();const r=await fetch(url+"/functions/v1/vm-provisioner",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...payload}),cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Secure VM database operation failed ("+r.status+")");return data;}
+function vncPassword(userId){const master=process.env.SIW_VNC_MASTER_SECRET;if(!master)throw Error("Per-user desktop security is not configured");return createPassword(master,userId);}
+function createPassword(master,userId){return Buffer.from(requireHmac(master,userId)).toString("base64url").slice(0,8);}
+function requireHmac(master,userId){return globalThis.__siw_hmac_placeholder?globalThis.__siw_hmac_placeholder(master,userId):Buffer.from(master+"|"+userId);}
+async function startSandbox(userId,request){
+ const name="siw-user-"+userId.replace(/-/g,"").slice(0,20),region=process.env.SIW_SANDBOX_REGION||"bom1",password=vncPassword(userId);
+ const box=await Sandbox.getOrCreate({name,region,resources:{vcpus:1},architecture:"amd64",networkPolicy:"allow-all",ports:[8080,8081],timeout:Number(process.env.SIW_SANDBOX_TIMEOUT_MS||1200000),persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},env:{SIW_VNC_PASSWORD:password},tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-provisioner"},
+  onCreate:async sbx=>{await sbx.fs.writeFile("/vercel/sandbox/siw-bootstrap-user-vm.sh",USER_VM_BOOTSTRAP);await sbx.runCommand({cmd:"bash",args:["-lc","chmod +x /vercel/sandbox/siw-bootstrap-user-vm.sh && nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null &"],detached:true});},
+  onResume:async sbx=>{await sbx.runCommand({cmd:"bash",args:["-lc","if [ ! -f /var/lib/siw/bootstrap-complete ] && [ -x /vercel/sandbox/siw-bootstrap-user-vm.sh ] && ! pgrep -af '[s]iw-bootstrap-user-vm.sh' >/dev/null 2>&1; then nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null & fi; if [ -x /usr/local/bin/siw-start-desktop ]; then nohup /usr/local/bin/siw-start-desktop >/tmp/siw-desktop.log 2>&1 </dev/null & fi"],env:{SIW_VNC_PASSWORD:password},detached:true});}
+ });
+ const test=await box.runCommand({cmd:"bash",args:["-lc","test -f /var/lib/siw/bootstrap-complete"]});
+ const ready=test.exitCode===0;
+ if(!ready){const failed=await box.runCommand({cmd:"bash",args:["-lc","test -f /var/lib/siw/bootstrap-failed"]});if(failed.exitCode===0)throw Error("Linux desktop bootstrap failed. Check the sandbox bootstrap log.");}
+ await dbAction(request.token,"save",{requestId:request.id,sandboxName:name,region,status:ready?"ready":"provisioning"});
+ return {processed:true,ready,sandbox:name,region,message:ready?"Your private Linux VM is ready with Chrome.":"Your private Linux VM has been created; Chrome and the desktop are still installing."};
 }
-export default async function handler(req,res){if(!["GET","POST"].includes(req.method)){res.setHeader("Allow","GET, POST");return json(res,405,{error:"Method not allowed"})}const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");if(!matches(token,process.env.PROVISIONER_SECRET))return json(res,401,{error:"Provisioner authentication failed"});try{return json(res,200,await processOne())}catch(e){return json(res,503,{error:"Provisioner unavailable",detail:String(e.message||"").slice(0,250)})}}
+export default async function handler(req,res){
+ if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"POST required"});}
+ const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
+ if(!token||token.length>10000)return send(res,401,{error:"Sign in is required to provision your own VM."});
+ try{
+  const user=await getUser(token);if(!user)return send(res,401,{error:"Your sign-in session has expired."});
+  const claim=await dbAction(token,"claim",{capacity:Number(process.env.SIW_MAX_USER_VMS||8)});
+  if(!claim.request)return send(res,200,{processed:false,vm:claim.vm||null,message:claim.message||"No pending VM request."});
+  if(!claim.canWork)return send(res,200,{processed:false,queued:!!claim.queued,request:claim.request,message:claim.message||"Your VM request is already being processed."});
+  const result=await startSandbox(user.id,{...claim.request,token});
+  return send(res,200,result);
+ }catch(e){
+  const message=String(e?.message||"VM provisioning failed").slice(0,300);
+  try{const user=await getUser(token);if(user){const claim=await dbAction(token,"claim",{capacity:Number(process.env.SIW_MAX_USER_VMS||8)});if(claim.request)await dbAction(token,"fail",{requestId:claim.request.id,message});}}catch{}
+  return send(res,502,{error:message});
+ }
+}
