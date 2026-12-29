@@ -3,14 +3,14 @@ function sameOrigin(req){
  if(!origin)return false;
  try{
   const u=new URL(origin);
-  if(u.protocol!=="https:")return false;
-  const allowedOrigins=new Set([
-   "https://super-it-world-vm.vercel.app",
-   "https://super-it-world-vm-git-feature-request-vm-admin-pr-c7f43f-iknow1.vercel.app"
-  ]);
-  if(!allowedOrigins.has(u.origin))return false;
-  const hosts=[req.headers["x-forwarded-host"],req.headers.host].filter(Boolean).flatMap(v=>String(v).split(",")).map(v=>v.trim().toLowerCase());
-  return hosts.some(h=>h==="super-it-world-vm.vercel.app"||/^super-it-world-[a-z0-9-]+-iknow1\.vercel\.app$/.test(h));
+  if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash)return false;
+  const host=u.hostname.toLowerCase();
+  const isCanonical=host==="super-it-world-vm.vercel.app";
+  const isProjectDeployment=/^super-it-world-[a-z0-9-]+-iknow1\\.vercel\\.app$/.test(host);
+  if(!isCanonical&&!isProjectDeployment)return false;
+  const requestHosts=[req.headers["x-forwarded-host"],req.headers.host].filter(Boolean)
+   .flatMap(v=>String(v).split(",")).map(v=>v.trim().toLowerCase().split(":")[0]);
+  return requestHosts.includes(host);
  }catch{return false;}
 }
 import {createHmac,timingSafeEqual} from "node:crypto";
