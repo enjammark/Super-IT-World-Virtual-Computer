@@ -4,7 +4,12 @@ import { mkdir } from "node:fs/promises";
 await mkdir("vendor", { recursive: true });
 
 await build({
-  entryPoints: ["./node_modules/@novnc/novnc/core/rfb.js"],
+  stdin: {
+    contents: 'export { default } from "@novnc/novnc";',
+    resolveDir: process.cwd(),
+    sourcefile: "novnc-browser-entry.js",
+    loader: "js",
+  },
   bundle: true,
   format: "esm",
   platform: "browser",
