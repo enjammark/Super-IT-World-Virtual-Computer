@@ -1,7 +1,7 @@
 import { build } from "esbuild";
-import { mkdir } from "node:fs/promises";
+import { cp, mkdir, readdir } from "node:fs/promises";
 
-await mkdir("vendor", { recursive: true });
+await mkdir("public/vendor", { recursive: true });
 
 await build({
   stdin: {
@@ -14,7 +14,7 @@ await build({
   format: "esm",
   platform: "browser",
   target: ["es2020"],
-  outfile: "vendor/novnc.js",
+  outfile: "public/vendor/novnc.js",
   sourcemap: false,
 });
 
@@ -29,8 +29,15 @@ await build({
   format: "esm",
   platform: "browser",
   target: ["es2020"],
-  outfile: "vendor/supabase.js",
+  outfile: "public/vendor/supabase.js",
   sourcemap: false,
 });
 
-console.log("Built local noVNC and Supabase browser modules.");
+
+const excluded = new Set([".git", ".vercel", "node_modules", "api", "scripts", "supabase", "lib", "public"]);
+for (const entry of await readdir(".")) {
+  if (excluded.has(entry)) continue;
+  await cp(entry, `public/${entry}`, { recursive: true, force: true });
+}
+console.log("Built and staged local noVNC, Supabase, and website assets in public/.");
+
