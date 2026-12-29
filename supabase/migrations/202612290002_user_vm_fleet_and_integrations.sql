@@ -22,6 +22,8 @@ create table if not exists public.user_vms (
 alter table public.user_vms enable row level security;
 revoke all on public.user_vms from anon,authenticated;
 grant select on public.user_vms to authenticated;
+grant all on public.user_vms to service_role;
+grant all on public.vm_requests to service_role;
 drop policy if exists "users read their own VM" on public.user_vms;
 create policy "users read their own VM" on public.user_vms for select to authenticated using(auth.uid()=user_id);
 create table if not exists public.mcp_connections (
@@ -30,7 +32,7 @@ create table if not exists public.mcp_connections (
  name text not null check(char_length(name) between 2 and 80),
  endpoint_url text not null,
  transport text not null default 'streamable-http' check(transport='streamable-http'),
- auth_mode text not null default 'public' check(auth_mode in ('public','oauth')),
+ auth_mode text not null default 'public' check(auth_mode='public'),
  credential_ref text,
  status text not null default 'pending' check(status in ('pending','connected','disabled','error')),
  created_at timestamptz not null default now(),
@@ -39,7 +41,9 @@ create table if not exists public.mcp_connections (
 );
 alter table public.mcp_connections enable row level security;
 revoke all on public.mcp_connections from anon,authenticated;
-grant select,insert,update,delete on public.mcp_connections to authenticated;
+grant select,delete on public.mcp_connections to authenticated;
+grant insert (user_id,name,endpoint_url,transport,auth_mode,credential_ref) on public.mcp_connections to authenticated;
+grant all on public.mcp_connections to service_role;
 drop policy if exists "users manage their own MCP connections" on public.mcp_connections;
 create policy "users manage their own MCP connections" on public.mcp_connections for all to authenticated using(auth.uid()=user_id) with check(auth.uid()=user_id);
 create table if not exists public.plugin_catalog (
@@ -54,6 +58,7 @@ create table if not exists public.plugin_catalog (
 alter table public.plugin_catalog enable row level security;
 revoke all on public.plugin_catalog from anon,authenticated;
 grant select on public.plugin_catalog to authenticated;
+grant all on public.plugin_catalog to service_role;
 drop policy if exists "authenticated users read approved plugins" on public.plugin_catalog;
 create policy "authenticated users read approved plugins" on public.plugin_catalog for select to authenticated using(approved=true);
 create table if not exists public.user_plugin_installs (
@@ -67,9 +72,12 @@ create table if not exists public.user_plugin_installs (
 );
 alter table public.user_plugin_installs enable row level security;
 revoke all on public.user_plugin_installs from anon,authenticated;
-grant select,insert,update,delete on public.user_plugin_installs to authenticated;
+grant select,delete on public.user_plugin_installs to authenticated;
+grant insert (user_id,plugin_slug,enabled,settings) on public.user_plugin_installs to authenticated;
+grant update (user_id,plugin_slug,enabled,settings) on public.user_plugin_installs to authenticated;
+grant all on public.user_plugin_installs to service_role;
 drop policy if exists "users manage their own plugin installs" on public.user_plugin_installs;
-create policy "users manage their own plugin installs" on public.user_plugin_installs for all to authenticated using(auth.uid()=user_id) with check(auth.uid()=user_id);
+create policy "users manage their own approved plugin installs" on public.user_plugin_installs for all to authenticated using(auth.uid()=user_id) with check(auth.uid()=user_id and exists(select 1 from public.plugin_catalog p where p.slug=plugin_slug and p.approved=true));
 create or replace function public.claim_next_vm_request()
 returns setof public.vm_requests language plpgsql security definer set search_path=public,pg_temp
 as $$
