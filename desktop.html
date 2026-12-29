@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#142d49">
-<title>My Desktop · Super IT World</title>
+<title>Super IT World OS · Personal Desktop</title>
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;font:14px/1.45 Inter,ui-sans-serif,system-ui,Segoe UI,sans-serif;color:#fff}body{background:#142d49}
 #desktop{position:relative;height:100%;width:100%;overflow:hidden;background:radial-gradient(ellipse at 72% 32%,rgba(67,183,201,.72),transparent 27%),radial-gradient(ellipse at 24% 72%,rgba(42,111,173,.82),transparent 35%),linear-gradient(135deg,#102b4d 0%,#174f70 46%,#172f57 100%)}
@@ -19,16 +19,16 @@
 #connection{position:absolute;z-index:7;right:18px;top:18px;width:min(360px,calc(100vw - 36px));padding:12px 14px;border:1px solid #ffffff35;border-radius:13px;background:#071a2bd9;box-shadow:0 8px 28px #00152b44;color:#eaf5ff;backdrop-filter:blur(14px);font-size:12px}
 #connection strong{display:block;font-size:13px;margin-bottom:3px}#connection .muted{display:block;color:#a8c3d8;margin-bottom:9px}
 #reconnect{border:1px solid #6fdcca88;border-radius:8px;background:#65d9c51c;color:#eafffb;padding:7px 11px;font-weight:650;cursor:pointer}#reconnect:hover{background:#65d9c533}
-#remote-screen{position:absolute;z-index:5;inset:0 0 54px;background:#142d49;display:none}
+#remote-screen{position:absolute;z-index:5;inset:0;background:#142d49;display:none}
 #remote-screen canvas{width:100%!important;height:100%!important;object-fit:contain}
-#remote-screen.connected{display:block}
+#remote-screen.connected{display:block}#desktop.remote-connected #taskbar{display:none}
 #toast{position:absolute;z-index:10;left:50%;bottom:68px;transform:translateX(-50%);padding:9px 14px;border-radius:9px;background:#091a2bde;border:1px solid #ffffff35;color:#fff;display:none;max-width:90vw;text-align:center}
-@media(max-width:600px){.icons{grid-template-rows:repeat(5,78px);left:7px;top:10px}.icon{width:66px;min-height:70px}.icon .glyph{font-size:27px}.icon span:last-child{font-size:11px}.brand{left:84px;top:16px;font-size:9px}#connection{top:auto;bottom:64px;right:8px}#taskbar{height:50px;padding:0 8px}.task-sub{display:none}.tray{gap:8px}#remote-screen{bottom:50px}}
+@media(max-width:600px){.icons{grid-template-rows:repeat(5,78px);left:7px;top:10px}.icon{width:66px;min-height:70px}.icon .glyph{font-size:27px}.icon span:last-child{font-size:11px}.brand{left:84px;top:16px;font-size:9px}#connection{top:auto;bottom:64px;right:8px}#taskbar{height:50px;padding:0 8px}.task-sub{display:none}.tray{gap:8px}#remote-screen{inset:0}}
 </style>
 </head>
 <body>
 <main id="desktop" aria-label="Virtual computer desktop">
-<div class="brand">SUPER IT WORLD · PERSONAL DESKTOP</div>
+<div class="brand">SUPER IT WORLD OS · PERSONAL DESKTOP</div>
 <nav class="icons" aria-label="Desktop shortcuts">
 <button class="icon" data-name="Home"><span class="glyph">📁</span><span>Home</span></button>
 <button class="icon" data-name="Computer"><span class="glyph">🖥️</span><span>Computer</span></button>
@@ -36,45 +36,96 @@
 <button class="icon" data-name="Terminal"><span class="glyph">⌨️</span><span>Terminal</span></button>
 <button class="icon" data-name="Trash"><span class="glyph">🗑️</span><span>Trash</span></button>
 </nav>
-<section id="connection" aria-live="polite"><strong id="connection-title">Preparing your desktop…</strong><span class="muted" id="connection-detail">Your wallpaper, shortcuts and taskbar stay visible while the private Linux computer connects.</span><button id="reconnect" type="button">Connect / Reconnect</button></section>
+<section id="connection" aria-live="polite"><strong id="connection-title">Preparing your desktop…</strong><span class="muted" id="connection-detail">Your private LXQt computer is starting. Chrome, File Explorer, Terminal and Settings are included.</span><button id="reconnect" type="button">Connect / Reconnect</button></section>
 <div id="remote-screen" aria-label="Live remote Linux desktop"></div>
 <div id="toast" role="status"></div>
-<div id="taskbar"><button class="start" id="start" aria-label="Start menu">▦</button><span class="task-title">Super IT World</span><span class="task-sub">Virtual Desktop</span><div class="tray"><span id="vm-status">● Starting</span><span id="clock"></span></div></div>
+<div id="taskbar"><button class="start" id="start" aria-label="Start menu">▦</button><span class="task-title">Super IT World OS</span><span class="task-sub">Personal Computer</span><div class="tray"><span id="vm-status">● Starting</span><span id="clock"></span></div></div>
 </main>
 <script type="module">
 import{createClient}from"/vendor/supabase.js";
 import RFB from"/vendor/novnc.js";
-const $=id=>document.getElementById(id);let rfb=null,connected=false,connecting=false;
+const $=id=>document.getElementById(id);let rfb=null,connected=false,connecting=false,retryCount=0,retryTimer=null;
 function toast(message){const el=$("toast");el.textContent=message;el.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.style.display="none",3500)}
 function clock(){$("clock").textContent=new Intl.DateTimeFormat([],{hour:"2-digit",minute:"2-digit"}).format(new Date())}
 function status(title,detail){$("connection-title").textContent=title;$("connection-detail").textContent=detail;$("connection").style.display="block"}
 clock();setInterval(clock,15000);
 document.querySelectorAll(".icon").forEach(el=>el.addEventListener("click",()=>toast(connected?el.dataset.name+" is available on your Linux desktop.":el.dataset.name+" will be available when your computer connects.")));
 $("start").addEventListener("click",()=>toast("Your Linux desktop menu is available in the connected computer."));
+function clearRetry(){if(retryTimer){clearTimeout(retryTimer);retryTimer=null}}
+function scheduleRetry(message){
+ if(retryCount<2){
+  retryCount+=1;
+  const delay=retryCount===1?1800:4500;
+  $("vm-status").textContent="● Reconnecting";
+  $("reconnect").disabled=true;
+  $("reconnect").textContent="Reconnecting…";
+  status("Reconnecting to your desktop…","The remote display dropped. Automatic retry "+retryCount+" of 2.");
+  retryTimer=setTimeout(()=>{retryTimer=null;connect()},delay);
+ }else{
+  $("reconnect").disabled=false;
+  $("reconnect").textContent="Reconnect";
+  status("Desktop connection interrupted",message||"The remote display disconnected. Your files and desktop session remain in your private sandbox. Reconnect to try again.");
+ }
+}
 async function connect(){
  if(connected||connecting)return;
+ clearRetry();
  connecting=true;$("vm-status").textContent="● Connecting";$("reconnect").disabled=true;$("reconnect").textContent="Connecting…";
- status("Connecting to your private computer…","The desktop preview stays visible until the Linux graphical session is healthy.");
+ status("Connecting to your private computer…","The Super IT World OS desktop preview stays visible until the live LXQt screen is connected.");
  try{
   const c=await fetch("/api/auth?config=1",{cache:"no-store"}).then(r=>r.json());
   if(!c.configured)throw Error("Account service is not configured");
   const client=createClient(c.url,c.publishableKey),s=await client.auth.getSession();
   if(!s.data.session){location.replace("/signin.html");return}
   const response=await fetch("/api/user-desktop",{method:"POST",headers:{Authorization:"Bearer "+s.data.session.access_token,"Content-Type":"application/json"},body:"{}"});
-  const d=await response.json();if(!response.ok)throw Error(d.error||"Could not connect to VM");
-  if(rfb){try{rfb.disconnect()}catch{}rfb=null}
-  rfb=new RFB($("remote-screen"),d.websocket,{credentials:{password:d.password}});
-  rfb.scaleViewport=true;rfb.resizeSession=true;rfb.showDotCursor=true;
-  rfb.addEventListener("connect",()=>{connected=true;connecting=false;$("remote-screen").classList.add("connected");$("remote-screen").style.display="block";$("vm-status").textContent="● Connected";$("connection").style.display="none";});
-  rfb.addEventListener("disconnect",e=>{connected=false;connecting=false;$("remote-screen").classList.remove("connected");$("remote-screen").style.display="none";$("vm-status").textContent="● Disconnected";$("reconnect").disabled=false;$("reconnect").textContent="Reconnect";status("Desktop connection interrupted",e.detail.clean?"The Linux session ended. Your desktop remains available; reconnect to resume.":"The remote display disconnected. Your desktop remains visible; reconnect to try again.");});
-  rfb.addEventListener("credentialsrequired",()=>{connecting=false;$("reconnect").disabled=false;$("reconnect").textContent="Reconnect";status("Desktop needs credentials","The remote Linux desktop requested credentials. Reconnect after checking the VM connection.");});
-  rfb.addEventListener("securityfailure",e=>{connecting=false;$("reconnect").disabled=false;$("reconnect").textContent="Reconnect";status("Secure desktop connection failed",e.detail.reason||"The remote desktop rejected the connection.");});
+  const d=await response.json();
+  if(!response.ok){const err=new Error(d.error||"Could not connect to VM");err.status=response.status;throw err}
+  const previous=rfb;rfb=null;if(previous){try{previous.disconnect()}catch{}}
+  const active=new RFB($("remote-screen"),d.websocket,{credentials:{password:d.password}});
+  rfb=active;
+  active.scaleViewport=true;active.resizeSession=true;active.showDotCursor=true;
+  active.addEventListener("connect",()=>{
+   if(rfb!==active)return;
+   connected=true;connecting=false;retryCount=0;clearRetry();
+   $("desktop").classList.add("remote-connected");
+   $("remote-screen").classList.add("connected");$("remote-screen").style.display="block";
+   $("vm-status").textContent="● Connected";$("connection").style.display="none";
+  });
+  active.addEventListener("disconnect",e=>{
+   if(rfb!==active)return;
+   rfb=null;connected=false;connecting=false;
+   $("desktop").classList.remove("remote-connected");
+   $("remote-screen").classList.remove("connected");$("remote-screen").style.display="none";
+   $("vm-status").textContent="● Disconnected";
+   if(e.detail.clean){
+    $("reconnect").disabled=false;$("reconnect").textContent="Reconnect";
+    status("Linux desktop session ended","Your files remain saved in your private sandbox. Reconnect to start the desktop again.");
+   }else scheduleRetry("The remote display disconnected unexpectedly. Your private sandbox is preserved; reconnect to try again.");
+  });
+  active.addEventListener("credentialsrequired",()=>{
+   if(rfb!==active)return;
+   rfb=null;connecting=false;$("reconnect").disabled=false;$("reconnect").textContent="Reconnect";
+   status("Desktop needs credentials","The remote Linux desktop requested credentials. Reconnect after checking the VM connection.");
+  });
+  active.addEventListener("securityfailure",e=>{
+   if(rfb!==active)return;
+   rfb=null;connecting=false;$("reconnect").disabled=false;$("reconnect").textContent="Reconnect";
+   status("Secure desktop connection failed",e.detail.reason||"The remote desktop rejected the connection.");
+  });
  }catch(e){
-  connected=false;connecting=false;$("remote-screen").classList.remove("connected");$("remote-screen").style.display="none";$("vm-status").textContent="● Offline";$("reconnect").disabled=false;$("reconnect").textContent="Retry connection";
-  status("Your desktop is ready",String(e.message||"Connection failed"));toast("The desktop preview is available, but the Linux VM is not connected.");
+  connected=false;connecting=false;
+  $("desktop").classList.remove("remote-connected");
+  $("remote-screen").classList.remove("connected");$("remote-screen").style.display="none";
+  $("vm-status").textContent="● Offline";
+  const message=String(e.message||"Connection failed");
+  if(e.status===401){location.replace("/signin.html");return}
+  if((e.status===409||e.status===502||e.status===503)&&retryCount<2){scheduleRetry(message);return}
+  $("reconnect").disabled=false;$("reconnect").textContent="Retry connection";
+  status("Your desktop is ready",message);
+  toast("The preview is available, but the live Linux desktop is not connected.");
  }
 }
-$("reconnect").addEventListener("click",connect);
+$("reconnect").addEventListener("click",()=>{clearRetry();retryCount=0;connect()});
 connect();
 </script>
 </body>
