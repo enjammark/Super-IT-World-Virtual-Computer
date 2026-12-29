@@ -39,6 +39,12 @@ function body(req){if(req.body&&typeof req.body==="object")return req.body;if(ty
 function equal(a,b){if(typeof a!=="string"||typeof b!=="string")return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
 export default async function handler(req,res){
  try{
+  if(req.method==="GET"&&new URL(req.url,"https://super-it-world-vm.vercel.app").searchParams.get("config")==="1"){
+   const url=process.env.SUPABASE_URL||"";
+   const publishableKey=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||"";
+   if(!url||!publishableKey)return send(res,503,{configured:false});
+   return send(res,200,{configured:true,url,publishableKey});
+  }
   if(req.method==="GET")return send(res,200,{authenticated:getSession(req),role:"owner"});
   if(req.method==="POST"){
    if(!sameOrigin(req))return send(res,403,{error:"Request origin rejected."});
