@@ -47,8 +47,8 @@ export default async function handler(req,res){
   const sent=await sandbox.runCommand({cmd:"bash",args:["-lc",sendCommand],cwd:"/vercel",timeoutMs:5000});
   if(sent.exitCode!==0)return send(res,502,{error:"Could not send the command to the terminal shell."});
   let captured="";
-  const startPattern=new RegExp("\\n"+startMarker+"\\r?\\n");
-  const endPattern=new RegExp("\\n"+endMarker+":(-?[0-9]+)\\r?\\n");
+  const startPattern=new RegExp("\n"+startMarker+"\r?\n");
+  const endPattern=new RegExp("\n"+endMarker+":(-?[0-9]+)\r?\n");
   for(let i=0;i<150;i++){
    const capture=await sandbox.runCommand("tmux",["capture-pane","-t",machine.session+":0","-p","-S","-200"]);
    captured=await capture.output("stdout");
