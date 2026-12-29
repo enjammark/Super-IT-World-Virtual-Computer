@@ -10,7 +10,7 @@ async function dbAction(token,action,payload={}){const {url,key}=config();const 
 function vncPassword(userId){const master=process.env.SIW_VNC_MASTER_SECRET;if(!master)throw Error("Per-user desktop security is not configured");return createHmac("sha256",master).update(userId).digest("base64url").slice(0,8);}
 async function startSandbox(userId,request){
  const name="siw-user-"+userId.replace(/-/g,"").slice(0,20),region=process.env.SIW_SANDBOX_REGION||"bom1",password=vncPassword(userId);
- const box=await Sandbox.getOrCreate({name,region,resources:{vcpus:2},architecture:"amd64",networkPolicy:"allow-all",ports:[8080,8081],timeout:Number(process.env.SIW_SANDBOX_TIMEOUT_MS||1200000),persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},env:{SIW_VNC_PASSWORD:password},tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-provisioner",osProfile:"siw-lxqt-v1"},
+ const box=await Sandbox.getOrCreate({name,resume:true,region,resources:{vcpus:2},architecture:"amd64",networkPolicy:"allow-all",ports:[8080,8081],timeout:Number(process.env.SIW_SANDBOX_TIMEOUT_MS||1200000),persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},env:{SIW_VNC_PASSWORD:password},tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-provisioner",osProfile:"siw-lxqt-v1"},
   onCreate:async sbx=>{
    await sbx.fs.writeFile("/vercel/sandbox/siw-bootstrap-user-vm.sh",USER_VM_BOOTSTRAP);
    await sbx.fs.writeFile("/vercel/sandbox/siw-start-desktop",DESKTOP_RUNTIME);
