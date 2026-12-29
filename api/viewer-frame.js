@@ -6,7 +6,7 @@ function sameOrigin(req){
   if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash)return false;
   const host=u.hostname.toLowerCase();
   const isCanonical=host==="super-it-world-vm.vercel.app";
-  const isProjectDeployment=/^super-it-world-[a-z0-9-]+-iknow1\\.vercel\\.app$/.test(host);
+  const isProjectDeployment=/^super-it-world-[a-z0-9-]+-iknow1\.vercel\.app$/.test(host);
   if(!isCanonical&&!isProjectDeployment)return false;
   const requestHosts=[req.headers["x-forwarded-host"],req.headers.host].filter(Boolean)
    .flatMap(v=>String(v).split(",")).map(v=>v.trim().toLowerCase().split(":")[0]);
