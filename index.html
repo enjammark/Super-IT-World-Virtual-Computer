@@ -40,12 +40,12 @@
 
 <section class="page-section" id="view-admin-terminal">
  <div class="head"><div><div class="eyebrow">OWNER-ONLY · RESTRICTED ENVIRONMENT</div><h1>Admin Terminal</h1><p>Run commands inside your separate owner-admin sandbox.</p></div><span class="pill">Network blocked</span></div>
- <div class="callout warning">This terminal is isolated from your personal workspace. It has no outbound network access. Use it for admin workbench settings and controlled maintenance.</div>
+ <div class="callout warning">This terminal is isolated from your personal workspace and has no outbound network access. Its shell state and working directory persist while the sandbox session is running. Use it for admin workbench settings and controlled maintenance.</div>
  <div class="terminal section"><div class="term-bar"><span>siw-owner-admin-sandbox-01 · bash</span><span>1 vCPU · 2 GB RAM</span></div><div class="term-out mono" id="adminTerminalOutput">Owner Admin Terminal ready. Try: python3 /vercel/workspace/owner-terminal/admin_console.py show</div><form class="term-form" id="adminTerminalForm"><span class="prompt mono">admin@siw:~$</span><input id="adminTerminalInput" autocomplete="off" spellcheck="false" placeholder="Enter an admin command…" aria-label="Admin terminal command"><button class="primary" id="adminTerminalRun">Run</button></form></div>
 </section>
 <section class="page-section" id="view-personal-terminal">
  <div class="head"><div><div class="eyebrow">OWNER-ONLY · GENERAL WORKSPACE</div><h1>Personal Terminal</h1><p>Your separate Linux shell for coding, experiments, scripts and everyday work.</p></div><span class="pill">Internet enabled</span></div>
- <div class="callout">This terminal runs inside your personal workspace, separate from the admin environment. Your files remain in that sandbox's persistent workspace snapshots.</div>
+ <div class="callout">This terminal runs inside your personal workspace, separate from the admin environment. Its shell state and working directory persist while the sandbox session is running. Files remain in persistent snapshots. Full-screen interactive apps should be opened from Desktop.</div>
  <div class="terminal section"><div class="term-bar"><span>siw-owner-workspace-01 · bash</span><span>1 vCPU · 2 GB RAM</span></div><div class="term-out mono" id="personalTerminalOutput">Personal Terminal ready. Try: pwd && node --version && python3 --version</div><form class="term-form" id="personalTerminalForm"><span class="prompt mono">owner@siw:~$</span><input id="personalTerminalInput" autocomplete="off" spellcheck="false" placeholder="Enter a command…" aria-label="Personal terminal command"><button class="primary" id="personalTerminalRun">Run</button></form></div>
 </section>
 </div></main></div><div id="toast" class="toast hidden" role="status"></div>
@@ -153,7 +153,7 @@ async function runDedicatedTerminal(which){
  try{
   const d=await api("/api/terminal",{method:"POST",body:JSON.stringify({terminal:which,command})});
   const result=(d.stdout||"")+(d.stderr?((d.stdout?"\n":"")+d.stderr):"");
-  output.textContent=output.textContent.replace("Running…",result||"(no output)")+"\n"+(d.exitCode===0?"✓ exit 0":"✕ exit "+d.exitCode);
+  output.textContent=output.textContent.replace("Running…",result||"(no output)")+(d.running?"\n⏳ Command still running; wait before sending another command.":"\n"+(d.exitCode===0?"✓ exit 0":"✕ exit "+d.exitCode));
  }catch(e){output.textContent=output.textContent.replace("Running…","ERROR: "+e.message);}
  finally{button.disabled=false;input.focus();output.scrollTop=output.scrollHeight;}
 }

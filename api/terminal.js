@@ -43,21 +43,21 @@ export default async function handler(req,res){
   const init=await sandbox.runCommand({cmd:"bash",args:["-lc",initCommand],cwd:"/vercel",timeoutMs:5000});
   if(init.exitCode!==0)return send(res,502,{error:"Could not initialise the terminal shell."});
   const line="printf '\\n"+startMarker+"\\n'; "+command+"; __siw_rc=$?; printf '\\n"+endMarker+":%s\\n' \"$__siw_rc\"";
-  const sendCommand="tmux send-keys -t "+machine.session+":0 -l "+shellQuote(line)+" && tmux send-keys -t "+machine.session+":0 Enter";
+  const sendCommand="tmux send-keys -t "+machine.session+":0 -l "+shellQuote(line)+"; sleep 0.15; tmux send-keys -t "+machine.session+":0 Enter";
   const sent=await sandbox.runCommand({cmd:"bash",args:["-lc",sendCommand],cwd:"/vercel",timeoutMs:5000});
   if(sent.exitCode!==0)return send(res,502,{error:"Could not send the command to the terminal shell."});
   let captured="";
+  const startPattern=new RegExp("\\n"+startMarker+"\\r?\\n");
+  const endPattern=new RegExp("\\n"+endMarker+":(-?[0-9]+)\\r?\\n");
   for(let i=0;i<150;i++){
    const capture=await sandbox.runCommand("tmux",["capture-pane","-t",machine.session+":0","-p","-S","-200"]);
    captured=await capture.output("stdout");
-   const endPos=captured.lastIndexOf(endMarker);
-   if(endPos>=0){
-    const startPos=captured.lastIndexOf(startMarker,endPos);
-    const newline=startPos>=0?captured.indexOf("\n",startPos):-1;
-    const stdout=startPos>=0&&newline>=0?captured.slice(newline+1,endPos).replace(/\r/g,"").trimEnd():"";
-    const tail=captured.slice(endPos+endMarker.length).split(/\r?\n/)[0];
-    const exitCode=Number(tail.replace(/^:/,""));
-    return send(res,200,{terminal,sandbox:machine.name,stdout:stdout.slice(0,12000),stderr:"",exitCode:Number.isFinite(exitCode)?exitCode:1,running:false});
+   const endMatch=endPattern.exec(captured);
+   const startMatch=startPattern.exec(captured);
+   if(startMatch&&endMatch&&endMatch.index>startMatch.index){
+    const outputStart=startMatch.index+startMatch[0].length;
+    const stdout=captured.slice(outputStart,endMatch.index).replace(/\r/g,"").trimEnd();
+    return send(res,200,{terminal,sandbox:machine.name,stdout:stdout.slice(0,12000),stderr:"",exitCode:Number(endMatch[1]),running:false});
    }
    await wait(300);
   }
