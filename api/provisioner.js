@@ -1,6 +1,6 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {Sandbox} from "@vercel/sandbox";
-import {USER_VM_BOOTSTRAP} from "./_lib/user-vm-bootstrap.js";
+import {USER_VM_BOOTSTRAP} from "../lib/user-vm-bootstrap.js";
 const json=(r,s,d)=>{r.statusCode=s;r.setHeader("Content-Type","application/json; charset=utf-8");r.setHeader("Cache-Control","no-store");r.setHeader("X-Content-Type-Options","nosniff");r.end(JSON.stringify(d))};
 function matches(a,b){if(!a||!b)return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 function password(id){const k=process.env.SIW_VNC_MASTER_SECRET;if(!k)throw Error("VNC master secret missing");return createHmac("sha256",k).update(id).digest("base64url").slice(0,8)}
