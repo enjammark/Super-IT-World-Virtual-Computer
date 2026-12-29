@@ -22,7 +22,7 @@ export default async function handler(req,res){
   const created=await ins.json().catch(()=>[]);
   if(ins.status===409)return send(res,200,{request,message:"You already have a pending VM request"});
   if(!ins.ok)return send(res,ins.status===403?403:502,{error:"Could not save VM request"});
-  let worker="queued";const site=process.env.PUBLIC_SITE_URL,secret=process.env.PROVISIONER_SECRET;
+  let worker="queued";const site=appOrigin(req),secret=process.env.PROVISIONER_SECRET;
   if(site&&secret){try{const w=await fetch(new URL("/api/provisioner",site),{method:"POST",headers:{Authorization:"Bearer "+secret},signal:AbortSignal.timeout(45000),cache:"no-store"});worker=w.ok?"started":"queued"}catch{}}
   return send(res,201,{request:created[0]||null,worker,message:worker==="started"?"Request accepted; provisioning has started":"Request safely queued for the provisioning worker"});
  }catch{return send(res,502,{error:"Workspace service temporarily unavailable"})}
