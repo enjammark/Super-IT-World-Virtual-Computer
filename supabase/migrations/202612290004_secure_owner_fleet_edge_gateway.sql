@@ -25,7 +25,3 @@ as $$
 $$;
 revoke all on function public.verify_siw_service_token(text, text) from public, anon, authenticated;
 grant execute on function public.verify_siw_service_token(text, text) to service_role;
-
-drop policy if exists "service role manages SIW service tokens" on public.siw_service_tokens;
-create policy "service role manages SIW service tokens" on public.siw_service_tokens
-  for all to service_role using (true) with check (true);
