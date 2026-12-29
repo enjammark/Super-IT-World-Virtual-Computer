@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
+sudo install -d -m 0755 /var/lib/siw
+sudo rm -f /var/lib/siw/bootstrap-complete /var/lib/siw/bootstrap-failed
+trap 'rc=$?; printf "%s\n" "$rc" | sudo tee /var/lib/siw/bootstrap-failed >/dev/null; exit "$rc"' ERR
 sudo apt-get update
 sudo apt-get install -y ca-certificates curl gnupg fonts-liberation xfce4 xfce4-goodies dbus-x11 xvfb x11vnc novnc websockify tmux xterm
 sudo install -d -m 0755 /etc/apt/keyrings
@@ -8,9 +11,6 @@ curl -fsSL https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmo
 echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list >/dev/null
 sudo apt-get update
 sudo apt-get install -y google-chrome-stable
-sudo install -d -m 0755 /var/lib/siw
-sudo rm -f /var/lib/siw/bootstrap-complete /var/lib/siw/bootstrap-failed
-trap 'rc=$?; printf "%s\\n" "$rc" | sudo tee /var/lib/siw/bootstrap-failed >/dev/null; exit "$rc"' ERR
 sudo tee /usr/local/bin/siw-start-desktop >/dev/null <<'DESKTOP'
 #!/usr/bin/env bash
 set -Eeuo pipefail
