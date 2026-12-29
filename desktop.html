@@ -66,7 +66,6 @@ async function connect(){
     if(!s.data.session){location.replace("/signin.html");return}
     const response=await fetch("/api/user-desktop",{method:"POST",headers:{Authorization:"Bearer "+s.data.session.access_token,"Content-Type":"application/json"},body:"{}"});
     const d=await response.json();if(!response.ok)throw Error(d.error||"Could not connect to VM");
-    $("remote-screen").style.display="block";
     rfb=new RFB($("remote-screen"),d.websocket,{credentials:{password:d.password}});
     rfb.scaleViewport=true;rfb.resizeSession=true;rfb.showDotCursor=true;
     rfb.addEventListener("connect",()=>{connected=true;$("remote-screen").classList.add("connected");$("vm-status").textContent="● Connected";$("connection").style.display="none"});
