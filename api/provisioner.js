@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { Sandbox } from "@vercel/sandbox";
 import { USER_VM_BOOTSTRAP } from "../lib/user-vm-bootstrap.js";
 
@@ -5,9 +6,7 @@ const send=(res,status,data)=>{res.statusCode=status;res.setHeader("Content-Type
 const config=()=>({url:(process.env.SUPABASE_URL||"").replace(/\/$/,""),key:process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||""});
 async function getUser(token){const {url,key}=config();if(!url||!key)throw Error("Account service configuration is missing");const r=await fetch(url+"/auth/v1/user",{headers:{apikey:key,Authorization:"Bearer "+token},cache:"no-store"});if(!r.ok)return null;return r.json();}
 async function dbAction(token,action,payload={}){const {url,key}=config();const r=await fetch(url+"/functions/v1/vm-provisioner",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...payload}),cache:"no-store"});const data=await r.json().catch(()=>({}));if(!r.ok)throw Error(data.error||"Secure VM database operation failed ("+r.status+")");return data;}
-function vncPassword(userId){const master=process.env.SIW_VNC_MASTER_SECRET;if(!master)throw Error("Per-user desktop security is not configured");return createPassword(master,userId);}
-function createPassword(master,userId){return Buffer.from(requireHmac(master,userId)).toString("base64url").slice(0,8);}
-function requireHmac(master,userId){return globalThis.__siw_hmac_placeholder?globalThis.__siw_hmac_placeholder(master,userId):Buffer.from(master+"|"+userId);}
+function vncPassword(userId){const master=process.env.SIW_VNC_MASTER_SECRET;if(!master)throw Error("Per-user desktop security is not configured");return createHmac("sha256",master).update(userId).digest("base64url").slice(0,8);}
 async function startSandbox(userId,request){
  const name="siw-user-"+userId.replace(/-/g,"").slice(0,20),region=process.env.SIW_SANDBOX_REGION||"bom1",password=vncPassword(userId);
  const box=await Sandbox.getOrCreate({name,region,resources:{vcpus:1},architecture:"amd64",networkPolicy:"allow-all",ports:[8080,8081],timeout:Number(process.env.SIW_SANDBOX_TIMEOUT_MS||1200000),persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},env:{SIW_VNC_PASSWORD:password},tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-provisioner"},
@@ -26,14 +25,16 @@ export default async function handler(req,res){
  if(!token||token.length>10000)return send(res,401,{error:"Sign in is required to provision your own VM."});
  try{
   const user=await getUser(token);if(!user)return send(res,401,{error:"Your sign-in session has expired."});
+  let requestId=null;
   const claim=await dbAction(token,"claim",{capacity:Number(process.env.SIW_MAX_USER_VMS||8)});
   if(!claim.request)return send(res,200,{processed:false,vm:claim.vm||null,message:claim.message||"No pending VM request."});
+  requestId=claim.request.id;
   if(!claim.canWork)return send(res,200,{processed:false,queued:!!claim.queued,request:claim.request,message:claim.message||"Your VM request is already being processed."});
   const result=await startSandbox(user.id,{...claim.request,token});
   return send(res,200,result);
  }catch(e){
   const message=String(e?.message||"VM provisioning failed").slice(0,300);
-  try{const user=await getUser(token);if(user){const claim=await dbAction(token,"claim",{capacity:Number(process.env.SIW_MAX_USER_VMS||8)});if(claim.request)await dbAction(token,"fail",{requestId:claim.request.id,message});}}catch{}
+  try{if(requestId)await dbAction(token,"fail",{requestId,message});}catch{}
   return send(res,502,{error:message});
  }
 }
