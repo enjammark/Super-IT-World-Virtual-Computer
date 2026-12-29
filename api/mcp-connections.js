@@ -14,7 +14,7 @@ export default async function handler(req,res){
   let u;try{u=new URL(endpoint)}catch{return send(res,400,{error:"Enter a valid HTTPS MCP endpoint"})}
   const h=u.hostname.toLowerCase(),ip=/^\d{1,3}(\.\d{1,3}){3}$/.test(h)||h.includes(":");
   if(u.protocol!=="https:"||u.username||u.password||(u.port&&u.port!=="443")||u.hash||ip||h==="localhost"||h.endsWith(".local")||h.endsWith(".internal"))return send(res,400,{error:"MCP endpoint must use a public HTTPS hostname without embedded credentials or custom ports"});
-  const r=await fetch(root+"/rest/v1/mcp_connections",{method:"POST",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,name,endpoint_url:u.toString(),transport:"streamable-http",auth_mode:"public",status:"pending"})}),d=await r.json().catch(()=>[]);
+  const r=await fetch(root+"/rest/v1/mcp_connections",{method:"POST",headers:{...headers,Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,name,endpoint_url:u.toString(),transport:"streamable-http",auth_mode:"public"})}),d=await r.json().catch(()=>[]);
   if(!r.ok)return send(res,409,{error:"Could not register endpoint; it may already exist"});
   return send(res,201,{connection:d[0]||null,message:"Endpoint saved to your private registry. Live MCP tool discovery and execution require the secure gateway."});
  }catch{return send(res,502,{error:"MCP service temporarily unavailable"})}
