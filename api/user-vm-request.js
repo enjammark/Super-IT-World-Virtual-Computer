@@ -1,29 +1,56 @@
-function sameOrigin(req){const o=req.headers.origin;if(!o)return false;try{const u=new URL(o);if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash)return false;const h=u.hostname.toLowerCase(),ok=h==="super-it-world-vm.vercel.app"||/^super-it-world-[a-z0-9-]+-iknow1\.vercel\.app$/.test(h),hosts=[req.headers["x-forwarded-host"],req.headers.host].filter(Boolean).flatMap(v=>String(v).split(",")).map(v=>{try{return new URL("https://"+v.trim()).hostname.toLowerCase()}catch{return ""}});return ok&&hosts.includes(h)}catch{return false}}
-function appOrigin(req){const hosts=[req.headers.host,req.headers["x-forwarded-host"]].filter(Boolean).flatMap(v=>String(v).split(",")).map(v=>String(v).trim().toLowerCase().split(":")[0]);const allowed=hosts.find(h=>h==="super-it-world-vm.vercel.app"||/^super-it-world-[a-z0-9-]+-iknow1\.vercel\\.app$/.test(h));return allowed?"https://"+allowed:(process.env.PUBLIC_SITE_URL||"")}
-const send=(r,s,d)=>{r.statusCode=s;r.setHeader("Content-Type","application/json; charset=utf-8");r.setHeader("Cache-Control","no-store");r.setHeader("X-Content-Type-Options","nosniff");r.end(JSON.stringify(d))};
+function sameOrigin(req){
+ const origin=req.headers.origin;if(!origin)return false;
+ try{const u=new URL(origin);if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash)return false;
+ const h=u.hostname.toLowerCase(),allowed=h==="super-it-world-vm.vercel.app"||/^super-it-world-[a-z0-9-]+-iknow1\.vercel\.app$/.test(h);
+ const hosts=[req.headers["x-forwarded-host"],req.headers.host].filter(Boolean).flatMap(v=>String(v).split(",")).map(v=>{try{return new URL("https://"+v.trim()).hostname.toLowerCase()}catch{return ""}});
+ return allowed&&hosts.includes(h);}catch{return false;}
+}
+const send=(res,status,data)=>{res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(data));};
+const config=()=>({url:(process.env.SUPABASE_URL||"").replace(/\/$/,""),key:process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY||""});
+async function state(url,headers,userId){
+ const [rq,vm]=await Promise.all([
+  fetch(url+"/rest/v1/vm_requests?select=id,status,created_at,updated_at,lease_until,attempt_count,last_error&user_id=eq."+encodeURIComponent(userId)+"&order=created_at.desc&limit=1",{headers,cache:"no-store"}),
+  fetch(url+"/rest/v1/user_vms?select=id,status,region,sandbox_name,created_at,updated_at&user_id=eq."+encodeURIComponent(userId)+"&limit=1",{headers,cache:"no-store"})
+ ]);
+ const [requests,vms]=await Promise.all([rq.json(),vm.json()]);
+ if(!rq.ok||!vm.ok)throw Error("Could not load your VM status");
+ return {request:Array.isArray(requests)?requests[0]||null:null,vm:Array.isArray(vms)?vms[0]||null:null};
+}
+async function runWorker(token){
+ const site=(process.env.PUBLIC_SITE_URL||"https://super-it-world-vm.vercel.app").replace(/\/$/,"");
+ const r=await fetch(site+"/api/provisioner",{method:"POST",headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(50000),cache:"no-store"});
+ const data=await r.json().catch(()=>({}));
+ return {ok:r.ok,data};
+}
 export default async function handler(req,res){
- if(!["GET","POST"].includes(req.method)){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed"})}
+ if(!["GET","POST"].includes(req.method)){res.setHeader("Allow","GET, POST");return send(res,405,{error:"Method not allowed"});}
  if(req.method==="POST"&&!sameOrigin(req))return send(res,403,{error:"Request origin rejected"});
- const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,auth=String(req.headers.authorization||""),token=auth.startsWith("Bearer ")?auth.slice(7):"";
- if(!base||!key)return send(res,503,{error:"User account service is not configured"});if(!token||token.length>10000)return send(res,401,{error:"Sign in is required"});
+ const {url,key}=config(),auth=String(req.headers.authorization||""),token=auth.startsWith("Bearer ")?auth.slice(7):"";
+ if(!url||!key)return send(res,503,{error:"User account service is not configured"});
+ if(!token||token.length>10000)return send(res,401,{error:"Sign in is required"});
  try{
-  const root=base.replace(/\/$/,""),headers={apikey:key,Authorization:"Bearer "+token},v=await fetch(root+"/auth/v1/user",{headers,cache:"no-store"});if(!v.ok)return send(res,401,{error:"Session invalid or expired"});
-  const user=await v.json();
-  const pair=await Promise.all([
-   fetch(root+"/rest/v1/vm_requests?select=id,status,created_at,updated_at&order=created_at.desc&limit=1",{headers,cache:"no-store"}),
-   fetch(root+"/rest/v1/user_vms?select=id,status,region,sandbox_name,created_at,updated_at&limit=1",{headers,cache:"no-store"})
-  ]);
-  const requests=await pair[0].json(),vms=await pair[1].json();if(!pair[0].ok||!pair[1].ok)return send(res,502,{error:"Could not load your workspace status"});
-  const request=Array.isArray(requests)?requests[0]||null:null,vm=Array.isArray(vms)?vms[0]||null:null;
-  if(req.method==="GET"){if((request&&["pending","provisioning"].includes(request.status))||(vm&&vm.status==="provisioning")){const site=appOrigin(req),secret=process.env.PROVISIONER_SECRET;if(site&&secret){try{await fetch(new URL("/api/provisioner",site),{method:"POST",headers:{Authorization:"Bearer "+secret},signal:AbortSignal.timeout(45000),cache:"no-store"})}catch{}}}return send(res,200,{request,vm});}
-  if(vm&&vm.status!=="failed")return send(res,409,{request,vm,message:"Your personal VM is already assigned"});
-  const b=req.body&&typeof req.body==="object"?req.body:{};if(b.action!=="request")return send(res,400,{error:"Unknown request action"});
-  const ins=await fetch(root+"/rest/v1/vm_requests",{method:"POST",headers:{...headers,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,status:"pending"})});
+  const headers={apikey:key,Authorization:"Bearer "+token};
+  const verified=await fetch(url+"/auth/v1/user",{headers,cache:"no-store"});
+  if(!verified.ok)return send(res,401,{error:"Session invalid or expired"});
+  const user=await verified.json();
+  let current=await state(url,headers,user.id);
+  if(req.method==="GET"){
+   const request=current.request,now=Date.now(),lease=request?.lease_until?Date.parse(request.lease_until):0;
+   const due=request&&(["pending","provisioning"].includes(request.status))&&lease<=now;
+   if(due){await runWorker(token);current=await state(url,headers,user.id);}
+   return send(res,200,current);
+  }
+  if(current.vm&&current.vm.status!=="failed")return send(res,409,{...current,message:"Your personal VM is already assigned"});
+  if(current.request&&["pending","provisioning"].includes(current.request.status))return send(res,200,{...current,message:"Your VM request is already in the queue"});
+  const ins=await fetch(url+"/rest/v1/vm_requests",{method:"POST",headers:{...headers,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,status:"pending"})});
   const created=await ins.json().catch(()=>[]);
-  if(ins.status===409)return send(res,200,{request,message:"You already have a pending VM request"});
-  if(!ins.ok)return send(res,ins.status===403?403:502,{error:"Could not save VM request"});
-  let worker="queued";const site=appOrigin(req),secret=process.env.PROVISIONER_SECRET;
-  if(site&&secret){try{const w=await fetch(new URL("/api/provisioner",site),{method:"POST",headers:{Authorization:"Bearer "+secret},signal:AbortSignal.timeout(45000),cache:"no-store"});worker=w.ok?"started":"queued"}catch{}}
-  return send(res,201,{request:created[0]||null,worker,message:worker==="started"?"Request accepted; provisioning has started":"Request safely queued for the provisioning worker"});
- }catch{return send(res,502,{error:"Workspace service temporarily unavailable"})}
+  if(!ins.ok){
+   if(ins.status===409){current=await state(url,headers,user.id);return send(res,200,{...current,message:"Your VM request is already queued"});}
+   return send(res,ins.status===403?403:502,{error:"Could not save your VM request"});
+  }
+  const request=Array.isArray(created)?created[0]||null:null;
+  const worker=await runWorker(token).catch(e=>({ok:false,data:{message:String(e.message||"Provisioner unavailable")}}));
+  current=await state(url,headers,user.id).catch(()=>({request,vm:null}));
+  return send(res,201,{...current,worker:worker.ok?"started":"queued",message:worker.data?.message||(worker.ok?"Your request was accepted.":"Your request was saved and is waiting for the provisioning worker.")});
+ }catch(e){return send(res,502,{error:String(e.message||"Workspace service temporarily unavailable")});}
 }
