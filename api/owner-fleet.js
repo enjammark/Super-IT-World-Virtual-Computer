@@ -43,26 +43,20 @@ export default async function handler(req,res){
  if(!getSession(req))return send(res,401,{error:"Owner session required."});
  const payload=body(req);
  if(payload.action==="user-vm-list"||payload.action==="user-vm-stop"){
-  const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if(!base||!key)return send(res,503,{error:"Personal VM fleet requires Supabase server credentials."});
-  const root=base.replace(/\/$/,""),headers={apikey:key,...(key.startsWith("sb_secret_")?{}:{Authorization:"Bearer "+key}),"Content-Type":"application/json"};
-  const db=async(path,opt={})=>{const r=await fetch(root+path,{...opt,headers:{...headers,...(opt.headers||{})},cache:"no-store"}),raw=await r.text();if(!r.ok)throw Error("Supabase returned "+r.status);return raw?JSON.parse(raw):null};
+  const base=(process.env.SUPABASE_URL||"").replace(/\/$/,""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
+  if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM fleet service is not configured."});
+  const ownerFleet=async(action,data={})=>{const r=await fetch(base+"/functions/v1/owner-fleet",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+serviceToken,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),cache:"no-store"});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error(out.error||"Owner VM fleet service returned "+r.status);return out;};
   try{
-   if(payload.action==="user-vm-list"){
-    const rows=await db("/rest/v1/user_vms?select=id,user_id,request_id,sandbox_name,region,status,created_at,updated_at,last_heartbeat&order=created_at.desc&limit=1000");
-    let users=[];try{const u=await fetch(root+"/auth/v1/admin/users?page=1&per_page=1000",{headers,cache:"no-store"});if(u.ok){const j=await u.json();users=j.users||[];}}catch{}
-    const emails=new Map(users.map(u=>[u.id,u.email||""]));
-    return send(res,200,{vms:(rows||[]).map(v=>({...v,email:emails.get(v.user_id)||"—"})),count:(rows||[]).length});
-   }
+   if(payload.action==="user-vm-list")return send(res,200,await ownerFleet("list"));
    const id=String(payload.id||"");
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return send(res,400,{error:"A valid VM identifier is required."});
-   const rows=await db("/rest/v1/user_vms?select=id,user_id,sandbox_name,region,status&id=eq."+encodeURIComponent(id)+"&limit=1");
-   const vm=rows?.[0];if(!vm)return send(res,404,{error:"Personal VM not found."});
+   const selected=await ownerFleet("get",{id}),vm=selected.vm;
+   if(!vm)return send(res,404,{error:"Personal VM not found."});
    if(vm.status!=="ready")return send(res,409,{error:"Only a running VM can be stopped. Current status: "+vm.status});
    const sandbox=await Sandbox.get({name:vm.sandbox_name});
    await sandbox.stop();
-   await db("/rest/v1/user_vms?id=eq."+encodeURIComponent(id),{method:"PATCH",headers:{Prefer:"return=minimal"},body:JSON.stringify({status:"stopped",updated_at:new Date().toISOString()})});
-   return send(res,200,{ok:true,message:"Personal VM stopped and its persistent snapshot saved.",vm:{...vm,status:"stopped"}});
+   const updated=await ownerFleet("mark-stopped",{id});
+   return send(res,200,{ok:true,message:"Personal VM stopped and its persistent snapshot saved.",vm:updated.vm});
   }catch(e){return send(res,502,{error:"Personal VM fleet operation failed: "+String(e.message||"Unknown error").slice(0,180)});}
  }
  try{
