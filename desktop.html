@@ -2,94 +2,56 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101629">
-<title>PocketOS · Super IT World</title>
+<meta name="theme-color" content="#18233f">
+<title>PocketOS · Super IT World Virtual Lab</title>
 <style>
-:root{color-scheme:dark;--glass:#11182bdc;--line:#ffffff20;--muted:#aeb9d0;--accent:#9a8cff}
-*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;font:14px/1.45 Inter,ui-sans-serif,system-ui,Segoe UI,sans-serif;color:#f6f5ff}button,input,textarea{font:inherit}button{cursor:pointer}
-#desktop{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 76% 18%,#7d62b866,transparent 30%),radial-gradient(ellipse at 18% 78%,#287b9e77,transparent 35%),linear-gradient(135deg,#10172d,#25355b 52%,#172b48)}
-#desktop:before{content:"";position:absolute;width:78vw;height:78vw;max-width:1050px;max-height:1050px;border:1px solid #ffffff1c;border-radius:50%;right:-20vw;top:-37vw;box-shadow:0 0 0 48px #ffffff08,0 0 0 96px #ffffff06,0 0 0 144px #ffffff04;pointer-events:none}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;font:14px/1.45 Inter,ui-sans-serif,system-ui,Segoe UI,sans-serif;color:#fff}
+#desktop{position:relative;width:100%;height:100%;overflow:hidden;background:radial-gradient(ellipse at 76% 28%,#9672c8a8,transparent 29%),radial-gradient(ellipse at 24% 75%,#287e9eaa,transparent 35%),linear-gradient(135deg,#12182f,#29385f 52%,#172c49)}
+#desktop:before{content:"";position:absolute;width:78vw;height:78vw;max-width:1050px;max-height:1050px;border:1px solid #ffffff20;border-radius:50%;right:-20vw;top:-37vw;box-shadow:0 0 0 48px #ffffff08,0 0 0 96px #ffffff06,0 0 0 144px #ffffff04;pointer-events:none}
 #desktop:after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,#07122622,transparent 45%,#07122633);pointer-events:none}
-#greeting{position:absolute;right:28px;top:22px;text-align:right;z-index:2;text-shadow:0 2px 12px #1118}#greeting strong{display:block;font-size:16px}#greeting span{color:#d5d8ed;font-size:12px}
-#shortcuts{position:absolute;z-index:3;top:22px;left:18px;display:grid;grid-auto-flow:column;grid-template-rows:repeat(4,96px);gap:5px;width:max-content}
-.shortcut{width:86px;height:88px;border:1px solid transparent;border-radius:12px;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:7px 3px;text-shadow:0 1px 4px #00152b;transition:.15s}
-.shortcut:hover,.shortcut:focus-visible{background:#ffffff20;border-color:#ffffff35;outline:none}.glyph{font-size:32px;line-height:1;filter:drop-shadow(0 2px 3px #00152b88)}.shortcut span:last-child{font-size:12px;text-align:center}
-#taskbar{position:absolute;z-index:30;bottom:0;left:0;right:0;height:58px;background:#101426d9;border-top:1px solid #ffffff25;backdrop-filter:blur(22px);display:flex;align-items:center;padding:0 15px;gap:10px}
-#start{height:40px;border:1px solid #ffffff25;border-radius:12px;background:#ffffff13;color:#fff;padding:0 15px;font-weight:750;letter-spacing:.02em}#start:hover{background:#ffffff25}
-#tasks{display:flex;gap:6px;align-items:center}.task{border:1px solid transparent;background:#ffffff0c;color:#e9e7ff;border-radius:9px;padding:8px 12px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.task.active{background:#8f83ff33;border-color:#a99cff66}
-#tray{margin-left:auto;display:flex;align-items:center;gap:14px;color:#e5e4f7;font-size:12px}#vm-status{color:#b4f2d4}
-#start-menu{position:absolute;z-index:40;left:14px;bottom:68px;width:min(340px,calc(100vw - 28px));padding:16px;border:1px solid var(--line);border-radius:18px;background:#11172bed;backdrop-filter:blur(24px);box-shadow:0 22px 70px #0008;display:none}
-#start-menu.open{display:block}.menu-head{font-weight:800;font-size:16px;margin:0 0 12px}.app-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.app-launch{border:1px solid transparent;border-radius:12px;background:#ffffff0b;color:white;padding:12px 5px;display:grid;gap:6px;justify-items:center}.app-launch:hover{background:#ffffff1c;border-color:#ffffff25}.app-launch b{font-size:12px;font-weight:600}
-#window-layer{position:absolute;inset:0 0 58px;z-index:10;pointer-events:none}
-.app-window{position:absolute;pointer-events:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(760px,calc(100vw - 32px));height:min(540px,calc(100% - 40px));min-width:280px;min-height:220px;display:none;flex-direction:column;border:1px solid #ffffff30;border-radius:16px;background:#11182bf0;backdrop-filter:blur(25px);box-shadow:0 28px 90px #0008;overflow:hidden}
-.app-window.open{display:flex}.window-head{height:48px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;background:#ffffff0b;border-bottom:1px solid #ffffff18;cursor:move;user-select:none}.window-head strong{font-size:13px}.window-controls{margin-left:auto;display:flex;gap:7px}.window-controls button{height:26px;width:30px;border:1px solid #ffffff1e;border-radius:7px;background:#ffffff0c;color:white}.window-controls button:last-child:hover{background:#e75c6c88}
-.window-body{padding:16px;overflow:auto;flex:1;color:#e9e9f7}.muted{color:var(--muted)}.panel{border:1px solid #ffffff18;background:#ffffff08;border-radius:12px;padding:14px;margin-bottom:12px}
-#remote-screen{height:100%;width:100%;min-height:260px;background:#070b14;border-radius:10px;overflow:hidden}#remote-screen canvas{width:100%!important;height:100%!important;object-fit:contain}
-.field{width:100%;border:1px solid #ffffff25;border-radius:9px;background:#0a1020;color:#fff;padding:10px}.action{border:1px solid #ffffff28;border-radius:9px;background:#8f83ff;color:#fff;padding:9px 13px;font-weight:650}.action.secondary{background:#ffffff12}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-#toast{position:absolute;z-index:60;left:50%;bottom:72px;transform:translateX(-50%);padding:10px 15px;border-radius:10px;background:#101426ed;border:1px solid #ffffff30;color:#fff;display:none;max-width:90vw;text-align:center}
-@media(max-width:600px){#shortcuts{grid-template-rows:repeat(4,80px);left:7px;top:12px}.shortcut{width:68px;height:74px}.glyph{font-size:27px}#greeting{right:14px;top:14px}#greeting strong{font-size:13px}.app-window{width:calc(100vw - 16px);height:calc(100% - 76px);top:calc(50% - 8px)}#taskbar{height:52px;padding:0 8px}#window-layer{bottom:52px}#start-menu{bottom:60px;left:8px}}
+#branding{position:absolute;left:24px;top:20px;z-index:2;font-size:11px;letter-spacing:.17em;font-weight:800;color:#ffffffc9;text-shadow:0 2px 8px #0008}
+#clock{position:absolute;right:25px;top:19px;z-index:2;text-align:right;text-shadow:0 2px 8px #0008}#clock strong{display:block;font-size:17px}#clock span{font-size:12px;color:#e3dff4}
+#status{position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 36px));padding:23px;border:1px solid #ffffff30;border-radius:18px;background:#11182bdc;backdrop-filter:blur(22px);box-shadow:0 24px 80px #0005;text-align:center}
+#status .logo{font-size:35px;margin-bottom:6px}#status h1{font-size:19px;margin:5px 0 7px}#detail{color:#c0c8dc;font-size:13px;margin:0 0 15px}
+#connect{border:1px solid #ffffff35;border-radius:10px;background:#9384ff;color:white;padding:10px 17px;font-weight:700}#connect:disabled{opacity:.6;cursor:wait}
+#hint{font-size:11px;color:#aeb9d0;margin-top:12px}
+#remote-screen{display:none;position:absolute;z-index:10;inset:0;background:#101629}
+#remote-screen.connected{display:block}#remote-screen canvas{width:100%!important;height:100%!important;object-fit:contain}
+#remote-screen.connected canvas{object-fit:fill}
+#toast{position:absolute;z-index:20;left:50%;bottom:18px;transform:translateX(-50%);background:#11182beF;border:1px solid #ffffff30;border-radius:10px;padding:9px 14px;display:none}
 </style>
 </head>
 <body>
 <main id="desktop" aria-label="PocketOS desktop">
-  <div id="greeting"><strong id="greeting-text">Good evening, user</strong><span id="date-text"></span></div>
-  <nav id="shortcuts" aria-label="Desktop applications">
-    <button class="shortcut" data-app="Files"><span class="glyph">📁</span><span>Files</span></button>
-    <button class="shortcut" data-app="Terminal"><span class="glyph">⌨️</span><span>Terminal</span></button>
-    <button class="shortcut" data-app="Text Editor"><span class="glyph">📝</span><span>Text Editor</span></button>
-    <button class="shortcut" data-app="Paint"><span class="glyph">🎨</span><span>Paint</span></button>
-    <button class="shortcut" data-app="Calculator"><span class="glyph">🧮</span><span>Calculator</span></button>
-    <button class="shortcut" data-app="Settings"><span class="glyph">⚙️</span><span>Settings</span></button>
-    <button class="shortcut" data-app="About"><span class="glyph">ⓘ</span><span>About</span></button>
-  </nav>
-  <section id="window-layer" aria-live="polite">
-    <article class="app-window" id="window-Computer" data-title="Computer">
-      <header class="window-head"><span>🖥️</span><strong>My Computer · Private sandbox</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header>
-      <div class="window-body"><div class="row" style="justify-content:space-between"><div><b>Remote computer</b><div class="muted" id="computer-status">Checking your private sandbox…</div></div><button class="action" id="connect-button">Connect</button></div><div class="panel" style="height:calc(100% - 64px);padding:8px"><div id="remote-screen"></div></div></div>
-    </article>
-    <article class="app-window" id="window-Files" data-title="Files"><header class="window-head"><span>📁</span><strong>Files</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><div class="panel"><b>Private workspace</b><p class="muted">Your personal sandbox storage is assigned to your account. Connect your computer to browse and manage its files.</p><button class="action" data-open="Computer">Open computer</button></div><div class="muted">Home　 Documents　 Downloads　 Desktop</div></div></article>
-    <article class="app-window" id="window-Terminal" data-title="Terminal"><header class="window-head"><span>⌨️</span><strong>Terminal</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><div class="panel" style="background:#080d18;font-family:ui-monospace,monospace"><div style="color:#9ee7c5">PocketOS terminal</div><p class="muted">A private sandbox connection is required before commands can run.</p><div id="terminal-state">user@pocketos:~$ <span class="muted">waiting for sandbox</span></div></div><button class="action" data-open="Computer">Connect sandbox</button></div></article>
-    <article class="app-window" id="window-Text Editor" data-title="Text Editor"><header class="window-head"><span>📝</span><strong>Text Editor</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><textarea class="field" style="height:85%;resize:vertical" placeholder="Start writing…"></textarea><p class="muted">Draft in this window. Sandbox file saving will be available when file operations are connected.</p></div></article>
-    <article class="app-window" id="window-Paint" data-title="Paint"><header class="window-head"><span>🎨</span><strong>Paint</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><div class="row"><label>Brush colour <input id="paint-color" type="color" value="#8f83ff"></label><button class="action secondary" id="paint-clear">Clear</button></div><canvas id="paint-canvas" width="1000" height="600" style="width:100%;height:calc(100% - 42px);background:#fff;border-radius:10px;touch-action:none"></canvas></div></article>
-    <article class="app-window" id="window-Calculator" data-title="Calculator"><header class="window-head"><span>🧮</span><strong>Calculator</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><input id="calc-display" class="field" value="0" readonly style="font-size:24px;text-align:right;margin-bottom:12px"><div class="app-grid" id="calc-keys"></div></div></article>
-    <article class="app-window" id="window-Settings" data-title="Settings"><header class="window-head"><span>⚙️</span><strong>Settings</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><div class="panel"><b>Appearance</b><p class="muted">PocketOS desktop interface</p><div class="row"><button class="action secondary" data-wallpaper="violet">Violet</button><button class="action secondary" data-wallpaper="ocean">Ocean</button><button class="action secondary" data-wallpaper="midnight">Midnight</button></div></div><div class="panel"><b>Computer</b><p class="muted" id="settings-status">Sandbox status: checking</p><button class="action" data-open="Computer">Manage connection</button></div></div></article>
-    <article class="app-window" id="window-About" data-title="About"><header class="window-head"><span>ⓘ</span><strong>About PocketOS</strong><div class="window-controls"><button data-minimize>—</button><button data-close>×</button></div></header><div class="window-body"><h2>PocketOS</h2><p class="muted">A browser desktop interface for Super IT World Virtual Lab.</p><p>Desktop shell: PocketOS-style workspace</p><p class="muted">Your personal computer runs in an isolated user sandbox.</p></div></article>
-  </section>
-  <div id="start-menu"><p class="menu-head">PocketOS</p><div class="app-grid" id="menu-apps"></div><div class="row" style="justify-content:space-between;margin-top:14px"><span class="muted" id="menu-user">Personal workspace</span><button class="action secondary" id="signout">Sign out</button></div></div>
-  <div id="toast" role="status"></div>
-  <footer id="taskbar"><button id="start">◈　PocketOS</button><div id="tasks"></div><div id="tray"><span id="vm-status">● Checking sandbox</span><span id="clock"></span></div></footer>
+<div id="branding">POCKETOS · SUPER IT WORLD</div>
+<div id="clock"><strong id="time"></strong><span id="date"></span></div>
+<section id="status" aria-live="polite">
+<div class="logo">◈</div><h1 id="heading">Your desktop is starting</h1>
+<p id="detail">Connecting to your private computer. Your real applications, files and terminal will appear here.</p>
+<button id="connect">Connect to my computer</button>
+<div id="hint">Private sandbox · Your session is isolated to your account</div>
+</section>
+<div id="remote-screen" aria-label="Live PocketOS desktop"></div>
+<div id="toast" role="status"></div>
 </main>
 <script type="module">
 import{createClient}from"/vendor/supabase.js";
 import RFB from"/vendor/novnc.js";
-const $=id=>document.getElementById(id),apps=["Files","Terminal","Text Editor","Paint","Calculator","Settings","About"];
-let rfb=null,session=null,connecting=false,connected=false,topZ=20,calc="0",paintDown=false;
-const icons={"Files":"📁","Terminal":"⌨️","Text Editor":"📝","Paint":"🎨","Calculator":"🧮","Settings":"⚙️","About":"ⓘ","Computer":"🖥️"};
-function toast(s){const e=$("toast");e.textContent=s;e.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.style.display="none",2800)}
-function tick(){const d=new Date();$("clock").textContent=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("date-text").textContent=d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"});const h=d.getHours();$("greeting-text").textContent=(h<12?"Good morning":h<18?"Good afternoon":"Good evening")+", "+(session?.user?.email?.split("@")[0]||"user")}
-function focusWindow(name){const w=$("window-"+name);if(!w)return;w.classList.add("open");w.style.zIndex=++topZ;document.querySelectorAll(".task").forEach(t=>t.classList.toggle("active",t.dataset.app===name));}
-function closeWindow(name){$("window-"+name)?.classList.remove("open");document.querySelector('.task[data-app="'+name+'"]')?.remove()}
-function openApp(name){if(name==="Computer")name="Computer";const w=$("window-"+name);if(!w){toast(name+" is not available");return}focusWindow(name);$("start-menu").classList.remove("open");if(!$('task-'+name)){const b=document.createElement("button");b.className="task active";b.id="task-"+name;b.dataset.app=name;b.textContent=(icons[name]||"▣")+" "+name;b.onclick=()=>w.classList.contains("open")?closeWindow(name):focusWindow(name);$("tasks").append(b)}}
-document.querySelectorAll(".shortcut").forEach(b=>b.onclick=()=>openApp(b.dataset.app));
-apps.forEach(name=>{const b=document.createElement("button");b.className="app-launch";b.innerHTML="<span style='font-size:25px'>"+icons[name]+"</span><b>"+name+"</b>";b.onclick=()=>openApp(name);$("menu-apps").append(b)});
-$("start").onclick=()=>$("start-menu").classList.toggle("open");
-$("signout").onclick=async()=>{if(session?.client)await session.client.auth.signOut();location.href="/signin.html"};
-document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>closeWindow(b.closest(".app-window").dataset.title));
-document.querySelectorAll("[data-minimize]").forEach(b=>b.onclick=()=>b.closest(".app-window").classList.remove("open"));
-document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openApp(b.dataset.open));
-document.querySelectorAll(".window-head").forEach(head=>{let drag=null;head.addEventListener("pointerdown",e=>{if(e.target.closest(".window-controls"))return;const w=head.closest(".app-window");w.style.zIndex=++topZ;const r=w.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};head.setPointerCapture(e.pointerId)});head.addEventListener("pointermove",e=>{if(!drag)return;const w=head.closest(".app-window"),x=Math.max(0,Math.min(innerWidth-w.offsetWidth,e.clientX-drag.x)),y=Math.max(0,Math.min(innerHeight-w.offsetHeight-58,e.clientY-drag.y));w.style.left=x+"px";w.style.top=y+"px";w.style.transform="none"});head.addEventListener("pointerup",()=>drag=null);});
-document.querySelectorAll("[data-wallpaper]").forEach(b=>b.onclick=()=>{const v=b.dataset.wallpaper;$("desktop").style.background=v==="ocean"?"radial-gradient(ellipse at 76% 18%,#45b8c866,transparent 30%),linear-gradient(135deg,#102b45,#1c6579 52%,#142c54)":v==="midnight"?"radial-gradient(ellipse at 76% 18%,#6552a866,transparent 30%),linear-gradient(135deg,#090d1d,#24203f 52%,#10182c)":"radial-gradient(ellipse at 76% 18%,#7d62b866,transparent 30%),radial-gradient(ellipse at 18% 78%,#287b9e77,transparent 35%),linear-gradient(135deg,#10172d,#25355b 52%,#172b48)"});
-const canvas=$("paint-canvas"),ctx=canvas.getContext("2d");ctx.lineWidth=5;ctx.lineCap="round";canvas.onpointerdown=e=>{paintDown=true;const r=canvas.getBoundingClientRect();ctx.beginPath();ctx.moveTo((e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height);canvas.setPointerCapture(e.pointerId)};canvas.onpointermove=e=>{if(!paintDown)return;const r=canvas.getBoundingClientRect();ctx.strokeStyle=$("paint-color").value;ctx.lineTo((e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height);ctx.stroke()};canvas.onpointerup=()=>paintDown=false;$("paint-clear").onclick=()=>ctx.clearRect(0,0,canvas.width,canvas.height);
-$("calc-keys").innerHTML=["7","8","9","÷","4","5","6","×","1","2","3","−","C","0","=","+"].map(k=>"<button class='app-launch' data-key='"+k+"'><b style='font-size:18px'>"+k+"</b></button>").join("");$("calc-keys").onclick=e=>{const k=e.target.closest("[data-key]")?.dataset.key;if(!k)return;const d=$("calc-display");if(k==="C")calc="0";else if(k==="="){try{const expr=calc.replaceAll("×","*").replaceAll("÷","/").replaceAll("−","-");if(!/^[0-9+*/(). -]+$/.test(expr))throw 0;calc=String(Function('"use strict";return ('+expr+')')())}catch{calc="Error"}}else calc=calc==="0"?k:calc+k;d.value=calc};
-async function connectSandbox(){if(connecting||connected)return;connecting=true;$("computer-status").textContent="Authenticating and resuming your private sandbox…";$("vm-status").textContent="● Connecting";$("connect-button").disabled=true;
-try{const c=await fetch("/api/auth?config=1",{cache:"no-store"}).then(r=>r.json());if(!c.configured)throw Error("Account service is not configured");const client=createClient(c.url,c.publishableKey),s=await client.auth.getSession();session={client,user:s.data.session?.user};if(!s.data.session){location.replace("/signin.html");return}const response=await fetch("/api/user-desktop",{method:"POST",headers:{Authorization:"Bearer "+s.data.session.access_token,"Content-Type":"application/json"},body:"{}"}),d=await response.json();if(!response.ok)throw Error(d.error||"Sandbox connection failed");const old=rfb;rfb=null;if(old)try{old.disconnect()}catch{}const active=new RFB($("remote-screen"),d.websocket,{credentials:{password:d.password}});rfb=active;active.scaleViewport=true;active.resizeSession=true;active.showDotCursor=true;
-active.addEventListener("connect",()=>{if(rfb!==active)return;connected=true;connecting=false;$("computer-status").textContent="Connected · "+(d.region||"private region");$("settings-status").textContent="Sandbox status: connected";$("vm-status").textContent="● Sandbox connected";$("connect-button").textContent="Connected";$("connect-button").disabled=false});
-active.addEventListener("disconnect",e=>{if(rfb!==active)return;rfb=null;connected=false;connecting=false;$("computer-status").textContent=e.detail.clean?"Desktop session ended":"Connection interrupted · reconnect to continue";$("vm-status").textContent="● Disconnected";$("connect-button").disabled=false;$("connect-button").textContent="Reconnect"});
-active.addEventListener("credentialsrequired",()=>{connecting=false;$("computer-status").textContent="Remote desktop requested credentials";$("connect-button").disabled=false});
-}catch(e){connecting=false;$("computer-status").textContent=e.message;$("settings-status").textContent="Sandbox status: "+e.message;$("vm-status").textContent="● Not connected";$("connect-button").disabled=false;$("connect-button").textContent="Retry connection";toast(e.message)}}
-$("connect-button").onclick=connectSandbox;
-async function boot(){try{const c=await fetch("/api/auth?config=1",{cache:"no-store"}).then(r=>r.json());if(c.configured){const client=createClient(c.url,c.publishableKey),s=await client.auth.getSession();session={client,user:s.data.session?.user};if(!s.data.session){location.replace("/signin.html");return}$("menu-user").textContent=s.data.session.user.email||"Personal workspace";$("greeting-text").textContent="Welcome, "+(s.data.session.user.email?.split("@")[0]||"user");}}catch{}tick();$("computer-status").textContent="Your PocketOS desktop is ready. Connect your private computer when you need sandbox applications.";$("settings-status").textContent="Sandbox status: not connected";$("vm-status").textContent="● Desktop ready";openApp("About");closeWindow("About");}
-tick();setInterval(tick,15000);boot();
+const $=id=>document.getElementById(id);let rfb=null,connecting=false,connected=false,client=null,session=null;
+function clock(){const d=new Date();$("time").textContent=d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});$("date").textContent=d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"})}
+function say(title,detail,button="Reconnect"){ $("heading").textContent=title;$("detail").textContent=detail;$("connect").textContent=button;$("connect").disabled=false;$("status").style.display="block"}
+function toast(s){$("toast").textContent=s;$("toast").style.display="block";setTimeout(()=>$("toast").style.display="none",2800)}
+async function connect(){if(connecting||connected)return;connecting=true;$("connect").disabled=true;$("connect").textContent="Connecting…";say("Connecting to your computer","Authenticating your account and starting your private desktop…","Connecting…");try{
+const c=await fetch("/api/auth?config=1",{cache:"no-store"}).then(r=>r.json());if(!c.configured)throw Error("Account service is not configured");client=createClient(c.url,c.publishableKey);const s=await client.auth.getSession();session=s.data.session;if(!session){location.replace("/signin.html");return}
+const response=await fetch("/api/user-desktop",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"application/json"},body:"{}"});const d=await response.json();if(!response.ok)throw Error(d.error||"Could not connect to your computer");
+if(rfb)try{rfb.disconnect()}catch{};const active=new RFB($("remote-screen"),d.websocket,{credentials:{password:d.password}});rfb=active;active.scaleViewport=true;active.resizeSession=true;active.showDotCursor=true;
+active.addEventListener("connect",()=>{if(rfb!==active)return;connected=true;connecting=false;$("remote-screen").classList.add("connected");$("status").style.display="none"});
+active.addEventListener("disconnect",e=>{if(rfb!==active)return;rfb=null;connected=false;connecting=false;$("remote-screen").classList.remove("connected");say(e.detail.clean?"Desktop session ended":"Connection interrupted",e.detail.clean?"Your sandbox files remain saved. Reconnect to open your desktop again.":"Your sandbox is preserved. Reconnect to restore the live desktop.");});
+active.addEventListener("credentialsrequired",()=>{if(rfb!==active)return;rfb=null;connecting=false;say("Desktop authentication failed","The remote desktop rejected its credentials. Please reconnect.")});
+active.addEventListener("securityfailure",e=>{if(rfb!==active)return;rfb=null;connecting=false;say("Secure connection failed",e.detail.reason||"The remote desktop connection was rejected.")});
+}catch(e){connecting=false;if(e.message==="Sign in required"){location.replace("/signin.html");return}say("Your desktop could not connect",e.message,"Try again");toast(e.message)}}
+$("connect").onclick=()=>{connecting=false;connect()};clock();setInterval(clock,15000);
+(async()=>{try{const c=await fetch("/api/auth?config=1",{cache:"no-store"}).then(r=>r.json());if(c.configured){client=createClient(c.url,c.publishableKey);const s=await client.auth.getSession();session=s.data.session;if(!session){location.replace("/signin.html");return}}}catch{}connect()})();
 </script>
 </body>
 </html>
