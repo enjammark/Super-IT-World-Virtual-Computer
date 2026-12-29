@@ -18,7 +18,7 @@ function getSession(req){
  if(!raw)return false;
  let value;try{value=decodeURIComponent(raw.slice(COOKIE.length+1));}catch{return false;}
  const [expires,sig]=value.split(".");
- if(!expires||!sig||!/^\\d+$/.test(expires)||Number(expires)<Math.floor(Date.now()/1000))return false;
+ if(!expires||!sig||!/^[0-9]+$/.test(expires)||Number(expires)<Math.floor(Date.now()/1000))return false;
  const a=Buffer.from(sig),b=Buffer.from(sign(expires));
  return a.length===b.length&&timingSafeEqual(a,b);
 }
@@ -28,7 +28,7 @@ function setCookie(res){
  res.setHeader("Set-Cookie",COOKIE+"="+encodeURIComponent(value)+"; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age="+TTL);
 }
 function clearCookie(res){res.setHeader("Set-Cookie",COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");}
-function send(res,status,body){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(body));}
+function send(res,status,data){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(data));}
 function body(req){if(req.body&&typeof req.body==="object")return req.body;if(typeof req.body==="string"){try{return JSON.parse(req.body)}catch{}}return {};}
 
 function equal(a,b){if(typeof a!=="string"||typeof b!=="string")return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);}
