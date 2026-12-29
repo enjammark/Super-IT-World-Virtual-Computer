@@ -23,9 +23,9 @@ export default async function handler(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"POST required"});}
  const auth=String(req.headers.authorization||"");const token=auth.startsWith("Bearer ")?auth.slice(7):"";
  if(!token||token.length>10000)return send(res,401,{error:"Sign in is required to provision your own VM."});
+ let requestId=null;
  try{
   const user=await getUser(token);if(!user)return send(res,401,{error:"Your sign-in session has expired."});
-  let requestId=null;
   const claim=await dbAction(token,"claim",{capacity:Number(process.env.SIW_MAX_USER_VMS||8)});
   if(!claim.request)return send(res,200,{processed:false,vm:claim.vm||null,message:claim.message||"No pending VM request."});
   requestId=claim.request.id;
