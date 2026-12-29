@@ -1,5 +1,6 @@
 import {createHmac} from "node:crypto";
 import {Sandbox} from "@vercel/sandbox";
+import {DESKTOP_RUNTIME} from "../lib/desktop-runtime.js";
 function originOk(req){const o=req.headers.origin;if(!o)return false;try{const u=new URL(o);if(u.protocol!=="https:"||u.username||u.password||u.port||u.pathname!=="/"||u.search||u.hash)return false;const h=u.hostname.toLowerCase(),allow=h==="super-it-world-vm.vercel.app"||/^super-it-world-[a-z0-9-]+-iknow1\.vercel\.app$/.test(h),hosts=[req.headers["x-forwarded-host"],req.headers.host].filter(Boolean).flatMap(x=>String(x).split(",")).map(x=>{try{return new URL("https://"+x.trim()).hostname.toLowerCase()}catch{return ""}});return allow&&hosts.includes(h)}catch{return false}}
 const send=(r,s,d)=>{r.statusCode=s;r.setHeader("Content-Type","application/json; charset=utf-8");r.setHeader("Cache-Control","no-store");r.end(JSON.stringify(d))};
 export default async function handler(req,res){
@@ -17,7 +18,8 @@ export default async function handler(req,res){
   if(!["ready","stopped"].includes(vm.status))return send(res,409,{error:"Your VM is still provisioning"});
   const master=process.env.SIW_VNC_MASTER_SECRET;if(!master)throw Error("Desktop auth secret missing");
   const pass=createHmac("sha256",master).update(user.id).digest("base64url").slice(0,8),box=await Sandbox.get({name:vm.sandbox_name});
-  await box.runCommand({cmd:"bash",args:["-lc","nohup /usr/local/bin/siw-start-desktop >/tmp/siw-desktop.log 2>&1 </dev/null &"],env:{SIW_VNC_PASSWORD:pass},detached:true});
+  await box.fs.writeFile("/tmp/siw-start-desktop",DESKTOP_RUNTIME);
+  await box.runCommand({cmd:"bash",args:["-lc","chmod +x /tmp/siw-start-desktop && nohup /tmp/siw-start-desktop >/tmp/siw-desktop.log 2>&1 </dev/null &"],env:{SIW_VNC_PASSWORD:pass},detached:true});
   const ready=await box.runCommand({cmd:"bash",args:["-lc","for i in $(seq 1 35); do if xdpyinfo -display :0 >/dev/null 2>&1 && pgrep -af '[x]fdesktop' >/dev/null 2>&1 && pgrep -af '[x]fce4-panel' >/dev/null 2>&1 && (echo >/dev/tcp/127.0.0.1/8081) >/dev/null 2>&1; then exit 0; fi; sleep 1; done; echo 'Desktop services did not become healthy'; tail -60 /tmp/siw-xfce.log /tmp/siw-xfdesktop.log /tmp/siw-panel.log /tmp/siw-x11vnc.log /tmp/siw-websockify.log 2>/dev/null; exit 1"]});
   if(ready.exitCode!==0)return send(res,502,{error:"Linux desktop did not become healthy. The desktop services need repair before connecting."});
   const ws=new URL(box.domain(8081));ws.protocol="wss:";ws.pathname="/websockify";ws.search="";
