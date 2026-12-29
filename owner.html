@@ -35,6 +35,7 @@
 <div class="head"><div><div class="eyebrow">OWNER-ONLY CONTROL PLANE</div><h1>Running User Sandboxes</h1><p>See real user environments, inspect their status, and manage strikes or access from plain English.</p></div><div class="row"><button id="refreshFleetBtn">↻ Refresh</button><span class="tag" id="fleetCount">Loading…</span></div></div>
 <div class="card section"><div class="card-head"><h2>Plain-English Sandbox Assistant</h2><span class="tag">OWNER ONLY</span></div><p class="small muted">Type what you want to do. No shell syntax or terminal commands required. Destructive actions show a preview and ask you to confirm.</p><div class="row" style="align-items:stretch"><input id="fleetCommandInput" placeholder="e.g. Show all running user sandboxes" autocomplete="off" style="flex:1;min-width:220px"><button class="primary" id="runFleetCommandBtn">Run command</button></div><div class="row small muted" style="margin-top:12px;gap:8px"><span>Try:</span><button class="ghost small" data-fleet-example="Show running user sandboxes">Show sandboxes</button><button class="ghost small" data-fleet-example="Stop sandbox 1">Stop sandbox 1</button><button class="ghost small" data-fleet-example="Stop all sandboxes except the owner">Stop all user sandboxes</button><button class="ghost small" data-fleet-example="Strike sandbox 1">Strike sandbox 1</button></div><div class="output mono section" id="fleetCommandOutput" style="white-space:pre-wrap;min-height:56px">Ready. Try “Show running user sandboxes”.</div><div class="card hidden section" id="fleetConfirmCard"><b id="fleetConfirmTitle">Confirm action</b><p id="fleetConfirmText" class="small muted">Review the target sandboxes before continuing.</p><div class="row"><button class="primary" id="fleetConfirmBtn">Confirm action</button><button id="fleetCancelBtn">Cancel</button></div></div><div id="fleetDetail" class="card hidden section"><div class="card-head"><h3 id="fleetDetailTitle">Sandbox details</h3><button id="closeFleetDetailBtn">Close</button></div><div class="info-list" id="fleetDetailBody"></div></div></div>
 <div class="card section"><div class="card-head"><div><h2>Registered user sandboxes</h2><p class="small muted">Numbered in a stable list order. Owner and owner-admin workspaces are never included in bulk actions.</p></div><span class="tag" id="fleetRunningCount">0 running</span></div><div id="userSandboxList"><div class="output mono">Loading sandbox inventory…</div></div></div>
+<div class="card section"><div class="card-head"><div><h2>Personal VM fleet</h2><p class="small muted">New per-user VMs provisioned through the account system. Stopping a VM saves its persistent snapshot.</p></div><button id="refreshPersonalVmFleet" class="ghost small">↻ Refresh</button></div><div id="personalVmFleet" class="output mono">Loading personal VM inventory…</div></div>
 <div class="card section"><div class="card-head"><h2>User sandbox template</h2><span class="tag">NOT A USER VM</span></div><p class="small muted">Templates are shown separately and are not included in stop-all, strike, or ban commands.</p><div id="userSandboxTemplates" class="output mono">Checking templates…</div></div>
 </section><section class="page-section" id="view-activity"><div class="head"><div><div class="eyebrow">TRACEABILITY</div><h1>Activity log</h1><p>Lifecycle, terminal, file and scan actions.</p></div><button class="primary" id="refreshActivityBtn">↻ Refresh log</button></div><div class="card"><div class="output mono" id="activityOutput">No activity recorded yet.</div></div></section>
 
@@ -92,13 +93,30 @@ function fleetRender(data){
  const templates=data.templates||[];
  $("userSandboxTemplates").textContent=templates.length?templates.map(t=>t.name+" · "+t.status+" · "+t.vcpus+" vCPU / "+t.memoryMb+" MB · template only").join("\n"):"No user template is registered.";
 }
+function personalVmEsc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadPersonalVmFleet(){
+ const host=$("personalVmFleet");if(!host)return;
+ try{
+  const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"user-vm-list"})});
+  const vms=d.vms||[];
+  host.innerHTML=vms.length?vms.map(v=>'<div class="info-row" style="align-items:flex-start;gap:12px"><div style="flex:1;min-width:0"><b>'+personalVmEsc(v.email)+'</b><div class="small muted">'+personalVmEsc(v.sandbox_name)+' · '+personalVmEsc(v.region)+' · '+personalVmEsc(v.status)+'</div><div class="small muted">Created '+personalVmEsc(fleetFormatTime(v.created_at))+' · Last heartbeat '+personalVmEsc(fleetFormatTime(v.last_heartbeat))+'</div></div><button class="small" data-user-vm-stop="'+personalVmEsc(v.id)+'" '+(v.status!=="ready"?'disabled':'')+'>Stop & snapshot</button></div>').join(""):"No personal user VMs have been provisioned yet.";
+ }catch(e){host.textContent="Personal VM inventory unavailable: "+e.message}
+}
 async function loadFleet(){
  if(fleetLoading)return;fleetLoading=true;
  $("fleetCount").textContent="Refreshing…";
- try{const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"list"})});fleetRender(d);$("fleetCommandOutput").textContent=d.note||("Found "+fleetInventory.length+" registered user sandboxes.");}
+ try{const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"list"})});fleetRender(d);$("fleetCommandOutput").textContent=d.note||("Found "+fleetInventory.length+" registered user sandboxes.");await loadPersonalVmFleet();}
  catch(e){$("fleetCommandOutput").textContent="Could not load sandbox inventory: "+e.message;$("userSandboxList").textContent=e.message}
  finally{fleetLoading=false}
 }
+$("refreshPersonalVmFleet").addEventListener("click",loadPersonalVmFleet);
+$("personalVmFleet").addEventListener("click",async e=>{
+ const b=e.target.closest("[data-user-vm-stop]");if(!b)return;
+ if(!window.confirm("Stop this user's VM and save its persistent snapshot?"))return;
+ b.disabled=true;
+ try{const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"user-vm-stop",id:b.dataset.userVmStop})});toast(d.message||"VM stopped.");await loadPersonalVmFleet();}
+ catch(x){toast(x.message,true);b.disabled=false;}
+});
 async function fleetSubmit(command,confirmNames){
  const b=$("runFleetCommandBtn");b.disabled=true;$("fleetConfirmCard").classList.add("hidden");
  $("fleetCommandOutput").textContent=confirmNames?"Applying confirmed action…":"Understanding your command…";
