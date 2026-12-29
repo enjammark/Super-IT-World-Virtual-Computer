@@ -45,12 +45,12 @@ export default async function handler(req,res){
  if(payload.action==="user-vm-list"||payload.action==="user-vm-stop"){
   const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!base||!key)return send(res,503,{error:"Personal VM fleet requires Supabase server credentials."});
-  const root=base.replace(/\/$/,""),headers={apikey:key,Authorization:"Bearer "+key,"Content-Type":"application/json"};
+  const root=base.replace(/\/$/,""),headers={apikey:key,...(key.startsWith("sb_secret_")?{}:{Authorization:"Bearer "+key}),"Content-Type":"application/json"};
   const db=async(path,opt={})=>{const r=await fetch(root+path,{...opt,headers:{...headers,...(opt.headers||{})},cache:"no-store"}),raw=await r.text();if(!r.ok)throw Error("Supabase returned "+r.status);return raw?JSON.parse(raw):null};
   try{
    if(payload.action==="user-vm-list"){
     const rows=await db("/rest/v1/user_vms?select=id,user_id,request_id,sandbox_name,region,status,created_at,updated_at,last_heartbeat&order=created_at.desc&limit=1000");
-    let users=[];try{const u=await fetch(root+"/auth/v1/admin/users?page=1&per_page=1000",{headers:{apikey:key,Authorization:"Bearer "+key},cache:"no-store"});if(u.ok){const j=await u.json();users=j.users||[];}}catch{}
+    let users=[];try{const u=await fetch(root+"/auth/v1/admin/users?page=1&per_page=1000",{headers,cache:"no-store"});if(u.ok){const j=await u.json();users=j.users||[];}}catch{}
     const emails=new Map(users.map(u=>[u.id,u.email||""]));
     return send(res,200,{vms:(rows||[]).map(v=>({...v,email:emails.get(v.user_id)||"—"})),count:(rows||[]).length});
    }
