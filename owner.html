@@ -135,7 +135,7 @@ async function fleetSubmit(command,confirmNames){
    const lines=["STOP ALL SANDBOXES — "+(d.ok?"completed":"completed with errors"),"Stopped: "+(summary.stopped??0),"Failed: "+(summary.failed??0),"Skipped: "+(summary.skipped??0),"","Per-machine results:"];
    for(const r of d.results||[])lines.push("- "+(r.label||r.name||"Sandbox")+": "+String(r.status||"unknown").toUpperCase()+(r.error?" — "+r.error:"")+(r.detail?" — "+r.detail:""));
    $("fleetCommandOutput").textContent=lines.join("\n");
-   await loadFleet();
+   await loadPersonalVmFleet();
    return;
   }
   const d=await api("/api/ai",{method:"POST",body:JSON.stringify({
