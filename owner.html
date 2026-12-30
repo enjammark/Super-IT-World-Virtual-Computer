@@ -162,8 +162,8 @@ async function fleetSubmit(command,confirmNames){
   }
   const d=await api("/api/ai",{method:"POST",body:JSON.stringify({
    action:"chat",
-   prompt:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nUse the available read-only tools to inspect live user sandbox inventory or machine diagnostics when relevant. Answer the owner's request directly. Do not claim to stop, ban, strike, create, or modify any machine; those actions are not enabled in this assistant. If a requested operation is unsupported, say so clearly. Never invent results.",
-   messages:[{role:"user",content:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nUse the available read-only tools to inspect live user sandbox inventory or machine diagnostics when relevant. Answer directly and do not invent results."}]
+   prompt:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nYou are the authorized system administrator. Use run_sandbox_command to perform requested operations in the correct isolated sandbox. Inspect inventory first when targeting a user VM. Ask for approval before destructive commands. Never claim success without a successful tool result.",
+   messages:[{role:"user",content:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nUse the authorized sandbox command tool to execute the requested work. Inspect inventory first when targeting a user VM. Ask before destructive actions and verify results."}]
   })});
   const answer=d.reply||d.answer||d.response;
   if(!answer)throw new Error(d.error||"The AI service returned no answer.");
