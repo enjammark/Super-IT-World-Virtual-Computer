@@ -54,7 +54,7 @@ export default async function handler(req,res){
   try{
    const inventory=await ownerFleet("list");
    for(const vm of inventory.vms||[]){
-    if(!["ready","running"].includes(String(vm.status||"").toLowerCase())){results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"skipped",detail:"Not in a running state ("+String(vm.status||"unknown")+")"});continue;}
+    if(String(vm.status||"").toLowerCase()!=="ready"){results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"skipped",detail:"Not in a running state ("+String(vm.status||"unknown")+")"});continue;}
     try{const sandbox=await Sandbox.get({name:vm.sandbox_name});await sandbox.stop();await ownerFleet("mark-stopped",{id:vm.id});results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"stopped"});}
     catch(e){results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"error",error:String(e?.message||"Could not stop user sandbox").slice(0,180)});}
    }
