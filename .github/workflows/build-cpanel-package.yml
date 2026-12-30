@@ -33,7 +33,8 @@ jobs:
       - name: Verify cPanel package
         run: |
           test -f cpanel-deployment/index.html
-          test -f cpanel-deployment/vendor/novnc/core/rfb.js || find cpanel-deployment/vendor -maxdepth 4 -type f | head -40
+          test -f cpanel-deployment/vendor/novnc.js
+          test -f cpanel-deployment/vendor/supabase.js
           test -f cpanel-deployment/api/proxy.php
           test -f cpanel-deployment/health.php
       - name: Package cPanel deployment files
