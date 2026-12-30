@@ -11,14 +11,12 @@
 
 ## Deploy
 
-1. Build the existing project in the repository root with Node.js 24: `npm ci && npm run build`.
-2. Copy the existing application pages (`index.html`, `signin.html`, `dashboard.html`, `desktop.html`, `owner.html`, `integrations.html`, and `reset-password.html`) to the cPanel document root.
-3. Copy the generated `public/vendor/` directory to the cPanel document root as `vendor/`. The desktop page imports `/vendor/supabase.js` and `/vendor/novnc.js`.
-4. Copy the contents of this directory to the cPanel document root, preserving `api/` and `config/`.
-5. Copy `config/hosting.example.php` to `config/hosting.php`. Confirm the two origins are exactly the production custom domain and the verified Vercel project URL.
-6. Ensure PHP 8.1+ and the cURL extension are enabled. Enable Apache `mod_rewrite` and `mod_headers`.
-7. Open `https://YOUR-DOMAIN/health.php`. A backend HTTP status of 200 means the Vercel auth configuration endpoint responded; 503 can mean the Vercel backend is reachable but its Supabase public config is missing.
-8. In Supabase Authentication URL Configuration, set the Site URL to the custom domain and add exact redirect URLs for `/dashboard.html` and `/reset-password.html`. Keep the Vercel URL temporarily only if still needed by a Vercel-hosted preview.
+1. Build the project in the repository root with Node.js 24: `npm ci && npm run build`. This creates `cpanel-deployment/vendor/` containing the local noVNC and Supabase browser bundles.
+2. Upload the **contents** of `cpanel-deployment/` to the cPanel document root (usually `public_html`), preserving the included HTML pages, `.htaccess`, `api/`, `config/`, and `health.php`.
+3. Copy `config/hosting.example.php` to `config/hosting.php`. Confirm the two origins are exactly the production custom domain and the verified Vercel project URL.
+4. Ensure PHP 8.1+ and the cURL extension are enabled. Enable Apache `mod_rewrite` and `mod_headers`.
+5. Open `https://YOUR-DOMAIN/health.php`. HTTP 200 means the Vercel auth configuration endpoint responded with its Supabase public config; other statuses require investigation.
+6. In Supabase Authentication URL Configuration, set the Site URL to the custom domain and add exact redirect URLs for `/dashboard.html` and `/reset-password.html`. Keep the Vercel URL temporarily only if still needed by a Vercel-hosted preview.
 
 ## Security notes
 
