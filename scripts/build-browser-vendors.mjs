@@ -34,7 +34,7 @@ await build({
 });
 
 
-const excluded = new Set([".git", ".vercel", "node_modules", "api", "scripts", "supabase", "lib", "public"]);
+const excluded = new Set([".git", ".vercel", "node_modules", "api", "scripts", "supabase", "lib", "public", "cpanel-deployment"]);
 for (const entry of await readdir(".")) {
   if (excluded.has(entry)) continue;
   await cp(entry, `public/${entry}`, { recursive: true, force: true });
