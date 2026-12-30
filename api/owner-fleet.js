@@ -62,6 +62,25 @@ export default async function handler(req,res){
   const stopped=results.filter(x=>x.status==="stopped").length,failed=results.filter(x=>x.status==="error").length,skipped=results.filter(x=>x.status==="skipped").length;
   return send(res,failed?207:200,{ok:failed===0,action:"stop-all",summary:{stopped,failed,skipped,total:results.length},results,note:"Includes Owner Admin, Owner Personal, and every registered user sandbox. Each machine result is reported individually."});
  }
+ if(payload.action==="user-vm-delete"){
+  const base=(process.env.SUPABASE_URL||"").replace(/\\/$/,""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
+  if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM fleet service is not configured."});
+  const ownerFleet=async(action,data={})=>{const r=await fetch(base+"/functions/v1/owner-fleet",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+serviceToken,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),cache:"no-store",signal:AbortSignal.timeout(12000)});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error(out.error||"Owner VM fleet service returned "+r.status);return out;};
+  const id=String(payload.id||"");
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return send(res,400,{error:"A valid VM identifier is required."});
+  try{
+   const selected=await ownerFleet("get",{id}),vm=selected.vm;
+   if(!vm)return send(res,404,{error:"Personal VM not found."});
+   const sandbox=await Sandbox.get({name:vm.sandbox_name});
+   await sandbox.delete();
+   try{
+    const removed=await ownerFleet("delete",{id});
+    return send(res,200,{ok:true,action:"delete",message:"Sandbox permanently deleted. Its snapshots were retained by Vercel's default deletion behavior and may continue to incur storage charges until expiry.",vm:removed.vm||{id,sandbox_name:vm.sandbox_name,status:"deleted"}});
+   }catch(dbError){
+    return send(res,207,{ok:false,action:"delete",partial:true,error:"The Vercel sandbox was deleted, but its fleet record could not be removed: "+String(dbError.message||"database cleanup failed").slice(0,180),vm:{id,sandbox_name:vm.sandbox_name,status:"deleted"}});
+   }
+  }catch(e){return send(res,502,{error:"Personal VM termination failed: "+String(e.message||"Unknown error").slice(0,180)});}
+ }
  if(payload.action==="user-vm-list"||payload.action==="user-vm-stop"){
   const base=(process.env.SUPABASE_URL||"").replace(/\/$/,""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
   if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM fleet service is not configured."});
