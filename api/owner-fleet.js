@@ -42,6 +42,26 @@ export default async function handler(req,res){
  if(!sameOrigin(req))return send(res,403,{error:"Request origin rejected."});
  if(!getSession(req))return send(res,401,{error:"Owner session required."});
  const payload=body(req);
+ if(payload.action==="stop-all"){
+  const base=(process.env.SUPABASE_URL||"").replace(/\/$/,""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
+  if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM fleet service is not configured."});
+  const ownerFleet=async(action,data={})=>{const r=await fetch(base+"/functions/v1/owner-fleet",{method:"POST",headers:{apikey:key,Authorization:"Bearer "+serviceToken,"Content-Type":"application/json"},body:JSON.stringify({action,...data}),cache:"no-store",signal:AbortSignal.timeout(12000)});const out=await r.json().catch(()=>({}));if(!r.ok)throw Error(out.error||"Owner VM fleet service returned "+r.status);return out;};
+  const results=[];
+  for(const [label,name] of [["Owner Admin","siw-owner-admin-sandbox-01"],["Owner Personal","siw-owner-workspace-01"]]){
+   try{const sandbox=await Sandbox.get({name});await sandbox.stop();results.push({label,name,status:"stopped"});}
+   catch(e){results.push({label,name,status:"error",error:String(e?.message||"Could not stop owner sandbox").slice(0,180)});}
+  }
+  try{
+   const inventory=await ownerFleet("list");
+   for(const vm of inventory.vms||[]){
+    if(!["ready","running"].includes(String(vm.status||"").toLowerCase())){results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"skipped",detail:"Not in a running state ("+String(vm.status||"unknown")+")"});continue;}
+    try{const sandbox=await Sandbox.get({name:vm.sandbox_name});await sandbox.stop();await ownerFleet("mark-stopped",{id:vm.id});results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"stopped"});}
+    catch(e){results.push({label:vm.email||vm.sandbox_name,name:vm.sandbox_name,status:"error",error:String(e?.message||"Could not stop user sandbox").slice(0,180)});}
+   }
+  }catch(e){results.push({label:"User sandbox inventory",status:"error",error:String(e?.message||"Could not read user sandbox inventory").slice(0,180)});}
+  const stopped=results.filter(x=>x.status==="stopped").length,failed=results.filter(x=>x.status==="error").length,skipped=results.filter(x=>x.status==="skipped").length;
+  return send(res,failed?207:200,{ok:failed===0,action:"stop-all",summary:{stopped,failed,skipped,total:results.length},results,note:"Includes Owner Admin, Owner Personal, and every registered user sandbox. Each machine result is reported individually."});
+ }
  if(payload.action==="user-vm-list"||payload.action==="user-vm-stop"){
   const base=(process.env.SUPABASE_URL||"").replace(/\/$/,""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
   if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM fleet service is not configured."});
