@@ -137,6 +137,18 @@ async function fleetSubmit(command,confirmNames){
   }
   const stopAllIntent=/\b(?:stop|shut\s*down|turn\s*off|power\s*off)\s+(?:all|every|everything)\b/i.test(command)||/\b(?:stop|shut\s*down|turn\s*off)\s+(?:all\s+)?(?:sandboxes?|vms?|machines?)\b/i.test(command);
   const hasExclusion=/\b(?:except|excluding|but\s+not|leave\s+.+\s+running)\b/i.test(command);
+  const preserveOwner=/\b(?:except|excluding|but\s+not)\s+(?:the\s+)?owner\b/i.test(command)||/\bleave\s+(?:the\s+)?owner\s+(?:machines?\s+)?running\b/i.test(command);
+  if(stopAllIntent&&preserveOwner){
+   const confirmed=window.confirm("Stop ALL registered USER sandboxes while keeping both Owner machines (Admin and Personal) running? User desktop sessions will be interrupted.");
+   if(!confirmed){$("fleetCommandOutput").textContent="Cancelled. No sandboxes were stopped.";return;}
+   const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"stop-users"})});
+   const summary=d.summary||{};
+   const lines=["STOP USER SANDBOXES — "+(d.ok?"completed":"completed with errors"),"Stopped: "+(summary.stopped??0),"Failed: "+(summary.failed??0),"Skipped: "+(summary.skipped??0),"Owner Admin: left running","Owner Personal: left running","","Per-machine results:"];
+   for(const r of d.results||[])lines.push("- "+(r.label||r.name||"Sandbox")+": "+String(r.status||"unknown").toUpperCase()+(r.error?" — "+r.error:"")+(r.detail?" — "+r.detail:""));
+   $("fleetCommandOutput").textContent=lines.join("\\n");
+   await loadPersonalVmFleet();
+   return;
+  }
   if(stopAllIntent&&!hasExclusion){
    const confirmed=window.confirm("Stop ALL Virtual Lab sandboxes? This includes both Owner machines (Admin and Personal) and every registered user's sandbox. Active work and desktop sessions will be interrupted.");
    if(!confirmed){$("fleetCommandOutput").textContent="Cancelled. No sandboxes were stopped.";return;}
