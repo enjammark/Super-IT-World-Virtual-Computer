@@ -39,5 +39,7 @@ for (const entry of await readdir(".")) {
   if (excluded.has(entry)) continue;
   await cp(entry, `public/${entry}`, { recursive: true, force: true });
 }
-console.log("Built and staged local noVNC, Supabase, and website assets in public/.");
+await mkdir("cpanel-deployment/vendor", { recursive: true });
+await cp("public/vendor", "cpanel-deployment/vendor", { recursive: true, force: true });
+console.log("Built and staged local noVNC, Supabase, and website assets in public/ and cpanel-deployment/vendor/.");
 
