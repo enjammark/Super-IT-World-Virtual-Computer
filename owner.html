@@ -119,23 +119,25 @@ $("personalVmFleet").addEventListener("click",async e=>{
 });
 async function fleetSubmit(command,confirmNames){
  const b=$("runFleetCommandBtn");b.disabled=true;$("fleetConfirmCard").classList.add("hidden");
- $("fleetCommandOutput").textContent=confirmNames?"Applying confirmed action…":"Understanding your command…";
+ $("fleetCommandOutput").textContent="AI is interpreting your request and checking live sandbox data…";
  try{
-  const body={command};
-  if(confirmNames) {body.confirm=true;body.confirmNames=confirmNames}
-  const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify(body)});
-  if(d.needsConfirmation){
-   fleetPending={command,confirmNames:d.targetNames||[]};
-   $("fleetConfirmTitle").textContent=d.confirmTitle||"Confirm sandbox action";
-   $("fleetConfirmText").textContent=d.preview||"Review the affected sandboxes.";
-   $("fleetConfirmCard").classList.remove("hidden");
-   $("fleetCommandOutput").textContent="I understood: "+(d.interpretation||command)+"\nNo changes have been made yet. Review the preview, then confirm.";
-  }else{
-   fleetPending=null;$("fleetCommandOutput").textContent=d.message||"Command completed.";
-   if(d.sandboxes)fleetRender(d);
-   else if(d.view){fleetShowDetails(d.view)}
+  if(confirmNames){
+   $("fleetCommandOutput").textContent="This action is not enabled in the AI operations assistant yet. No changes were made.";
+   fleetPending=null;return;
   }
- }catch(e){$("fleetCommandOutput").textContent="I couldn't complete that command: "+e.message}
+  const d=await api("/api/ai",{method:"POST",body:JSON.stringify({
+   action:"chat",
+   prompt:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nUse the available read-only tools to inspect live user sandbox inventory or machine diagnostics when relevant. Answer the owner's request directly. Do not claim to stop, ban, strike, create, or modify any machine; those actions are not enabled in this assistant. If a requested operation is unsupported, say so clearly. Never invent results.",
+   messages:[{role:"user",content:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nUse the available read-only tools to inspect live user sandbox inventory or machine diagnostics when relevant. Answer directly and do not invent results."}]
+  })});
+  const answer=d.reply||d.answer||d.response;
+  if(!answer)throw new Error(d.error||"The AI service returned no answer.");
+  fleetPending=null;
+  $("fleetCommandOutput").textContent=answer;
+  if(Array.isArray(d.toolsUsed)&&d.toolsUsed.length){
+   $("fleetCommandOutput").textContent+="\n\nLive tools used: "+d.toolsUsed.map(x=>x.name+" ("+x.status+")").join(", ");
+  }
+ }catch(e){$("fleetCommandOutput").textContent="AI command failed: "+e.message}
  finally{b.disabled=false}
 }
 function fleetShowDetails(s){
