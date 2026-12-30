@@ -72,10 +72,10 @@ export default async function handler(req,res){
    const selected=await ownerFleet("get",{id}),vm=selected.vm;
    if(!vm)return send(res,404,{error:"Personal VM not found."});
    const sandbox=await Sandbox.get({name:vm.sandbox_name});
-   await sandbox.delete();
+   await sandbox.delete({deleteOrphanSnapshots:true});
    try{
     const removed=await ownerFleet("delete",{id});
-    return send(res,200,{ok:true,action:"delete",message:"Sandbox permanently deleted. Its snapshots were retained by Vercel's default deletion behavior and may continue to incur storage charges until expiry.",vm:removed.vm||{id,sandbox_name:vm.sandbox_name,status:"deleted"}});
+    return send(res,200,{ok:true,action:"delete",message:"Sandbox permanently deleted. Unused snapshots were also requested for deletion; snapshots shared by another sandbox are retained.",vm:removed.vm||{id,sandbox_name:vm.sandbox_name,status:"deleted"}});
    }catch(dbError){
     return send(res,207,{ok:false,action:"delete",partial:true,error:"The Vercel sandbox was deleted, but its fleet record could not be removed: "+String(dbError.message||"database cleanup failed").slice(0,180),vm:{id,sandbox_name:vm.sandbox_name,status:"deleted"}});
    }
