@@ -1,0 +1,49 @@
+name: Build cPanel upload package
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/request-vm-admin-provisioning
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'scripts/build-browser-vendors.mjs'
+      - 'cpanel-deployment/**'
+      - '.github/workflows/build-cpanel-package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-cpanel:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build browser vendor files
+        run: npm run build
+      - name: Verify cPanel package
+        run: |
+          test -f cpanel-deployment/index.html
+          test -f cpanel-deployment/vendor/novnc/core/rfb.js || find cpanel-deployment/vendor -maxdepth 4 -type f | head -40
+          test -f cpanel-deployment/api/proxy.php
+          test -f cpanel-deployment/health.php
+      - name: Package cPanel deployment files
+        run: |
+          cd cpanel-deployment
+          zip -r ../super-it-world-cpanel-upload.zip .
+      - name: Upload ready-to-upload package
+        uses: actions/upload-artifact@v4
+        with:
+          name: super-it-world-cpanel-upload
+          path: super-it-world-cpanel-upload.zip
+          if-no-files-found: error
+          retention-days: 14
