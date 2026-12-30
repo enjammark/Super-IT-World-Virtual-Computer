@@ -125,6 +125,19 @@ async function fleetSubmit(command,confirmNames){
    $("fleetCommandOutput").textContent="This action is not enabled in the AI operations assistant yet. No changes were made.";
    fleetPending=null;return;
   }
+  const stopAllIntent=/\\b(?:stop|shut\\s*down|turn\\s*off|power\\s*off)\\s+(?:all|every|everything)\\b/i.test(command)||/\\b(?:stop|shut\\s*down|turn\\s*off)\\s+(?:all\\s+)?(?:sandboxes?|vms?|machines?)\\b/i.test(command);
+  const hasExclusion=/\\b(?:except|excluding|but\\s+not|leave\\s+.+\\s+running)\\b/i.test(command);
+  if(stopAllIntent&&!hasExclusion){
+   const confirmed=window.confirm("Stop ALL Virtual Lab sandboxes? This includes both Owner machines (Admin and Personal) and every registered user's sandbox. Active work and desktop sessions will be interrupted.");
+   if(!confirmed){$("fleetCommandOutput").textContent="Cancelled. No sandboxes were stopped.";return;}
+   const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"stop-all"})});
+   const summary=d.summary||{};
+   const lines=["STOP ALL SANDBOXES — "+(d.ok?"completed":"completed with errors"),"Stopped: "+(summary.stopped??0),"Failed: "+(summary.failed??0),"Skipped: "+(summary.skipped??0),"","Per-machine results:"];
+   for(const r of d.results||[])lines.push("- "+(r.label||r.name||"Sandbox")+": "+String(r.status||"unknown").toUpperCase()+(r.error?" — "+r.error:"")+(r.detail?" — "+r.detail:""));
+   $("fleetCommandOutput").textContent=lines.join("\\n");
+   await loadFleet();
+   return;
+  }
   const d=await api("/api/ai",{method:"POST",body:JSON.stringify({
    action:"chat",
    prompt:"The owner entered this request in the Sandbox Fleet command box: "+command+"\nUse the available read-only tools to inspect live user sandbox inventory or machine diagnostics when relevant. Answer the owner's request directly. Do not claim to stop, ban, strike, create, or modify any machine; those actions are not enabled in this assistant. If a requested operation is unsupported, say so clearly. Never invent results.",
