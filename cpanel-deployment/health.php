@@ -21,4 +21,4 @@ curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION =
 curl_exec($ch);
 $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
 curl_close($ch);
-echo json_encode(['ok' => $status === 200 || $status === 503, 'php' => PHP_VERSION, 'curl' => true, 'backend_http_status' => $status]);
+echo json_encode(['ok' => $status === 200, 'php' => PHP_VERSION, 'curl' => true, 'backend_http_status' => $status]);
