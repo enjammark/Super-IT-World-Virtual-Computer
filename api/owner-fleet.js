@@ -97,6 +97,22 @@ export default async function handler(req,res){
    }
   }catch(e){return send(res,502,{error:"Personal VM termination failed: "+String(e.message||"Unknown error").slice(0,180)});}
  }
+ if(payload.action==="request-list"||payload.action==="approve-request"||payload.action==="reject-request"){
+  const base=(process.env.SUPABASE_URL||"").replace(/\\/+$/, ""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
+  if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM request service is not configured."});
+  try{
+   const upstream=await fetch(base+"/functions/v1/owner-fleet",{
+    method:"POST",
+    headers:{apikey:key,Authorization:"Bearer "+serviceToken,"Content-Type":"application/json"},
+    body:JSON.stringify(payload),
+    cache:"no-store",
+    signal:AbortSignal.timeout(15000)
+   });
+   const data=await upstream.json().catch(()=>({}));
+   if(!upstream.ok)return send(res,upstream.status,{error:data.error||"Owner VM request action failed.",status:data.status});
+   return send(res,200,data);
+  }catch(e){return send(res,502,{error:"Owner VM request service is temporarily unavailable."});}
+ }
  if(payload.action==="user-vm-list"||payload.action==="user-vm-stop"){
   const base=(process.env.SUPABASE_URL||"").replace(/\/+$/, ""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
   if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM fleet service is not configured."});
