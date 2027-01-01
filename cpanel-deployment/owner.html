@@ -16,7 +16,7 @@
 <aside class="sidebar"><div class="side-head"><div class="brand"><div class="mark">⌘</div><div>SUPER IT WORLD<div class="small muted" style="letter-spacing:.15em">VIRTUAL LAB</div></div></div></div>
 <div><div class="side-label">WORKSPACE</div><nav class="nav"><button class="active" data-view="overview"><span class="ico">◫</span>Overview</button><button data-view="desktop"><span class="ico">▣</span>Desktop</button><button data-view="terminal"><span class="ico">›_</span>Terminal</button>
 <button data-view="admin-terminal"><span class="ico">⚙</span>Admin Terminal</button><button data-view="personal-terminal"><span class="ico">⌘</span>Personal Terminal</button><button data-view="files"><span class="ico">▤</span>Files</button><button data-view="processes"><span class="ico">◷</span>Processes</button></nav></div>
-<div><div class="side-label">SECURITY & OPERATIONS</div><nav class="nav"><button data-view="security"><span class="ico">⬡</span>Security scan</button><button data-view="admin"><span class="ico">⚙</span>Owner control</button><button data-view="activity"><span class="ico">☷</span>Activity log</button></nav><div><div class="side-label">SANDBOX FLEET</div><nav class="nav"><button data-view="fleet"><span class="ico">▣</span>Running User Sandboxes</button></nav></div></div>
+<div><div class="side-label">SECURITY & OPERATIONS</div><nav class="nav"><button data-view="security"><span class="ico">⬡</span>Security scan</button><button data-view="admin"><span class="ico">⚙</span>Owner control</button><button data-view="activity"><span class="ico">☷</span>Activity log</button></nav><div><div class="side-label">SANDBOX FLEET</div><nav class="nav"><button data-view="requests"><span class="ico">✉</span>VM Requests</button><button data-view="fleet"><span class="ico">▣</span>Running User Sandboxes</button></nav></div></div>
 <div class="side-bottom"><b style="font-size:12px"><i class="dot"></i>Isolation policy active</b><div class="small muted" style="margin-top:5px">Outbound network blocked by default. Files persist through snapshots.</div></div></aside>
 <main class="main"><header class="topbar"><div class="muted">Control plane / <strong id="crumb">Overview</strong></div><div class="top-actions"><span class="tag top-tag">OWNER CONSOLE</span><div class="avatar">O</div><span class="small">Workspace owner</span><button class="ghost small" id="logoutBtn">Sign out</button></div></header><div class="page">
 <section class="page-section active" id="view-overview"><div class="head"><div><div class="eyebrow">YOUR PRIVATE COMPUTE SPACE</div><h1>Workspace overview</h1><p>A real Linux microVM managed from this browser.</p></div><div class="row"><button id="refreshBtn">↻ Refresh</button><button class="primary" id="startBtn">▶ Start machine</button></div></div>
@@ -37,7 +37,11 @@
 <div class="card section"><div class="card-head"><div><h2>Registered user sandboxes</h2><p class="small muted">Numbered in a stable list order. Owner and owner-admin workspaces are never included in bulk actions.</p></div><span class="tag" id="fleetRunningCount">0 running</span></div><div id="userSandboxList"><div class="output mono">Loading sandbox inventory…</div></div></div>
 <div class="card section"><div class="card-head"><div><h2>Personal VM fleet</h2><p class="small muted">New per-user VMs provisioned through the account system. Stopping a VM saves its persistent snapshot.</p></div><button id="refreshPersonalVmFleet" class="ghost small">↻ Refresh</button></div><div id="personalVmFleet" class="output mono">Loading personal VM inventory…</div></div>
 <div class="card section"><div class="card-head"><h2>User sandbox template</h2><span class="tag">NOT A USER VM</span></div><p class="small muted">Templates are shown separately and are not included in stop-all, strike, or ban commands.</p><div id="userSandboxTemplates" class="output mono">Checking templates…</div></div>
-</section><section class="page-section" id="view-activity"><div class="head"><div><div class="eyebrow">TRACEABILITY</div><h1>Activity log</h1><p>Lifecycle, terminal, file and scan actions.</p></div><button class="primary" id="refreshActivityBtn">↻ Refresh log</button></div><div class="card"><div class="output mono" id="activityOutput">No activity recorded yet.</div></div></section>
+</section><section class="page-section" id="view-requests">
+<div class="head"><div><div class="eyebrow">OWNER APPROVAL WORKFLOW</div><h1>VM Requests</h1><p>Review new virtual machine requests. Only approved requests can enter provisioning.</p></div><div class="row"><button id="refreshRequestsBtn">↻ Refresh</button><span class="tag" id="requestCount">Loading…</span></div></div>
+<div class="card section"><div class="card-head"><div><h2>Requests awaiting review</h2><p class="small muted">Approve or reject a request here. The decision is recorded and an email notification is queued.</p></div></div><div id="vmRequestsList"><div class="output mono">Loading VM requests…</div></div></div>
+</section>
+<section class="page-section" id="view-activity"><div class="head"><div><div class="eyebrow">TRACEABILITY</div><h1>Activity log</h1><p>Lifecycle, terminal, file and scan actions.</p></div><button class="primary" id="refreshActivityBtn">↻ Refresh log</button></div><div class="card"><div class="output mono" id="activityOutput">No activity recorded yet.</div></div></section>
 
 <section class="page-section" id="view-admin-terminal">
  <div class="head"><div><div class="eyebrow">OWNER-ONLY · RESTRICTED ENVIRONMENT</div><h1>Admin Terminal</h1><p>Run commands inside your separate owner-admin sandbox.</p></div><span class="pill">Network blocked</span></div>
@@ -54,12 +58,12 @@
 const $=id=>document.getElementById(id);let state="not_created",busy=false;
 async function api(url,opts={}){const headers={"Content-Type":"application/json",...(opts.headers||{})};const r=await fetch(url,{credentials:"same-origin",cache:"no-store",...opts,headers});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed ("+r.status+")");return d}
 function toast(s,bad=false){$("toast").textContent=s;$("toast").style.borderColor=bad?"#8d444b":"#3c5674";$("toast").classList.remove("hidden");clearTimeout(toast.t);toast.t=setTimeout(()=>$("toast").classList.add("hidden"),3600)}
-function show(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");loadStatus()}
+function show(){ $("login").classList.add("hidden");$("app").classList.remove("hidden");loadStatus();if(new URLSearchParams(location.search).get("tab")==="requests")nav("requests")}
 function showLogin(){ $("app").classList.add("hidden");$("login").classList.remove("hidden")}
 async function auth(){try{const d=await api("/api/auth");d.authenticated?show():showLogin()}catch{showLogin()}}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";$("loginBtn").disabled=true;$("loginBtn").textContent="Unlocking…";try{await api("/api/auth",{method:"POST",body:JSON.stringify({code:$("accessCode").value})});$("accessCode").value="";show()}catch(x){$("loginError").textContent=x.message}finally{$("loginBtn").disabled=false;$("loginBtn").textContent="Unlock workspace →"}});
 $("logoutBtn").addEventListener("click",async()=>{try{await api("/api/auth",{method:"DELETE"})}catch{}showLogin()});
-function nav(v){document.querySelectorAll(".page-section").forEach(x=>x.classList.remove("active"));document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("view-"+v).classList.add("active");$("crumb").textContent=v[0].toUpperCase()+v.slice(1);if(v==="processes")loadProcesses();if(v==="files")listFiles();if(v==="activity")loadActivity();if(v==="desktop")connectDesktop();if(v==="fleet")loadFleet()}
+function nav(v){document.querySelectorAll(".page-section").forEach(x=>x.classList.remove("active"));document.querySelectorAll("[data-view]").forEach(x=>x.classList.toggle("active",x.dataset.view===v));$("view-"+v).classList.add("active");$("crumb").textContent=v[0].toUpperCase()+v.slice(1);if(v==="processes")loadProcesses();if(v==="files")listFiles();if(v==="activity")loadActivity();if(v==="desktop")connectDesktop();if(v==="fleet")loadFleet();if(v==="requests")loadRequests()}
 document.querySelectorAll("[data-view]").forEach(x=>x.addEventListener("click",()=>nav(x.dataset.view)));document.querySelectorAll("[data-goto]").forEach(x=>x.addEventListener("click",()=>nav(x.dataset.goto)));
 function controls(s){const p=$("statusPill");p.textContent=({running:"Running",stopped:"Stopped",pending:"Starting",stopping:"Stopping",failed:"Failed",not_created:"Not created",snapshotting:"Saving snapshot"})[s]||s;p.className="pill"+(s==="running"?"":s==="failed"?" failed":" stopped");["termState","termState2"].forEach(i=>$(i).textContent=s==="running"?"Connected":"Disconnected");["terminalInput","terminalRun","terminalInput2","terminalRun2"].forEach(i=>$(i).disabled=s!=="running");$("startBtn").disabled=s==="running";$("stopBtn").disabled=s!=="running";$("restartBtn").disabled=s==="not_created";$("adminStartBtn").disabled=s==="running";$("adminStopBtn").disabled=s!=="running";$("adminRestartBtn").disabled=s==="not_created";$("termStartBtn").disabled=s==="running";$("adminStatus").textContent=s==="running"?"Machine running":s==="not_created"?"No VM yet":"Owner protected"}
 async function loadStatus(){try{const d=await api("/api/lab?action=status");state=d.status||"not_created";controls(state);const m=d.machine,ms=m?.metrics;$("workspaceId").textContent=d.exists?m.name:"Not created";$("regionValue").textContent=m?.region||"bom1";$("cpuValue").textContent=d.exists?m.vcpus+" vCPU":"—";$("cpuFoot").textContent=ms?ms.cpuCount+" logical CPU":"1 vCPU allocation";$("memoryValue").textContent=ms?(ms.memoryUsedMb/1024).toFixed(1)+" / "+(ms.memoryTotalMb/1024).toFixed(1)+" GB":d.exists?"2 GB":"—";$("memoryFoot").textContent=ms?Math.round(ms.memoryUsedMb/Math.max(ms.memoryTotalMb,1)*100)+"% used":"Memory allocation";$("diskValue").textContent=ms?ms.diskPercent:"—";$("diskFoot").textContent=ms?ms.diskUsed+" / "+ms.diskTotal:"VM root filesystem";$("processValue").textContent=ms?String(ms.processCount):"—";$("machineDescription").textContent=d.exists?"Ubuntu Linux · "+m.vcpus+" vCPU · "+(m.memoryMb/1024).toFixed(0)+" GB RAM · "+m.region:"No machine provisioned. Start the workspace to create your Linux VM."}catch(e){toast(e.message,true)}}
@@ -94,6 +98,45 @@ function fleetRender(data){
  $("userSandboxTemplates").textContent=templates.length?templates.map(t=>t.name+" · "+t.status+" · "+t.vcpus+" vCPU / "+t.memoryMb+" MB · template only").join("\n"):"No user template is registered.";
 }
 function personalVmEsc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function loadRequests(){
+ const host=$("vmRequestsList");if(!host)return;
+ $("requestCount").textContent="Refreshing…";
+ try{
+  const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action:"request-list"})});
+  const rows=d.requests||[];
+  const pending=rows.filter(r=>r.status==="pending").length;
+  $("requestCount").textContent=rows.length+" requests · "+pending+" pending";
+  if(!rows.length){host.innerHTML='<div class="output mono">No VM requests yet.</div>';return;}
+  host.innerHTML=rows.map(r=>{
+   const status=String(r.status||"unknown").toUpperCase();
+   const name=r.name?fleetEsc(r.name)+" · ":"";
+   const reason=r.rejection_reason?'<div class="small muted">Reason: '+fleetEsc(r.rejection_reason)+'</div>':"";
+   const error=r.last_error?'<div class="small muted">Provisioning note: '+fleetEsc(r.last_error)+'</div>':"";
+   const actions=r.status==="pending"
+    ? '<div class="row" style="margin-top:12px"><button class="primary" data-approve-request="'+fleetEsc(r.id)+'">✓ Approve</button><button class="danger" data-reject-request="'+fleetEsc(r.id)+'">✕ Reject</button></div>'
+    : '<div class="small muted" style="margin-top:10px">No action available · '+status+'</div>';
+   return '<div class="info-row" style="display:block;padding:16px 0"><div class="row" style="justify-content:space-between;align-items:flex-start"><div style="min-width:0"><b>'+name+fleetEsc(r.email||"Unknown user")+'</b><div class="small muted">Submitted '+fleetEsc(fleetFormatTime(r.created_at))+'</div><div class="small muted mono">Request '+fleetEsc(r.id)+'</div></div><span class="tag">'+status+'</span></div>'+reason+error+actions+'</div>';
+  }).join("");
+ }catch(e){$("requestCount").textContent="Unavailable";host.textContent="Could not load VM requests: "+e.message}
+}
+$("refreshRequestsBtn").addEventListener("click",loadRequests);
+$("vmRequestsList").addEventListener("click",async e=>{
+ const approve=e.target.closest("[data-approve-request]");
+ const reject=e.target.closest("[data-reject-request]");
+ const button=approve||reject;if(!button)return;
+ const id=button.dataset.approveRequest||button.dataset.rejectRequest;
+ const isApprove=!!approve;
+ if(!window.confirm(isApprove?"Approve this VM request? Provisioning can begin after approval.":"Reject this VM request? The user will be notified."))return;
+ let reason="";
+ if(!isApprove){reason=window.prompt("Optional rejection reason (shown to the user):","Request declined by owner");if(reason===null)return;}
+ button.disabled=true;
+ try{
+  const action=isApprove?"approve-request":"reject-request";
+  const d=await api("/api/owner-fleet",{method:"POST",body:JSON.stringify({action,id,reason})});
+  toast(d.message||"VM request updated.");
+  await loadRequests();
+ }catch(x){toast(x.message,true);button.disabled=false;}
+});
 async function loadPersonalVmFleet(){
  const host=$("personalVmFleet");if(!host)return;
  try{
