@@ -36,12 +36,12 @@ export default async function handler(req,res){
   let current=await state(url,headers,user.id);
   if(req.method==="GET"){
    const request=current.request,now=Date.now(),lease=request?.lease_until?Date.parse(request.lease_until):0;
-   const due=request&&(["pending","provisioning"].includes(request.status))&&lease<=now;
+   const due=request&&(["approved","provisioning"].includes(request.status))&&lease<=now;
    if(due){await runWorker(token);current=await state(url,headers,user.id);}
    return send(res,200,current);
   }
   if(current.vm&&current.vm.status!=="failed")return send(res,409,{...current,message:"Your personal VM is already assigned"});
-  if(current.request&&["pending","provisioning"].includes(current.request.status))return send(res,200,{...current,message:"Your VM request is already in the queue"});
+  if(current.request&&["pending","approved","provisioning"].includes(current.request.status))return send(res,200,{...current,message:"Your VM request is already in the queue"});
   const ins=await fetch(url+"/rest/v1/vm_requests",{method:"POST",headers:{...headers,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({user_id:user.id,status:"pending"})});
   const created=await ins.json().catch(()=>[]);
   if(!ins.ok){
@@ -49,8 +49,7 @@ export default async function handler(req,res){
    return send(res,ins.status===403?403:502,{error:"Could not save your VM request"});
   }
   const request=Array.isArray(created)?created[0]||null:null;
-  const worker=await runWorker(token).catch(e=>({ok:false,data:{message:String(e.message||"Provisioner unavailable")}}));
   current=await state(url,headers,user.id).catch(()=>({request,vm:null}));
-  return send(res,201,{...current,worker:worker.ok?"started":"queued",message:worker.data?.message||(worker.ok?"Your request was accepted.":"Your request was saved and is waiting for the provisioning worker.")});
+  return send(res,201,{...current,worker:"awaiting-owner-approval",message:"Your VM request was submitted and is waiting for owner approval. Provisioning starts after approval."});
  }catch(e){return send(res,502,{error:String(e.message||"Workspace service temporarily unavailable")});}
 }
