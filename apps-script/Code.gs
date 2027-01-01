@@ -90,7 +90,7 @@ function siwBuildEmail_(item, recipients, siteBase) {
       subject: "Your Virtual Lab request has been approved",
       text: "Your Super IT World Virtual Lab request has been approved. Your VM will start provisioning when your dashboard next checks the approved request. Open your dashboard: " + dashboardUrl,
       html: '<div style="font:15px/1.6 Arial,sans-serif;color:#172033;max-width:620px;margin:auto"><h2>Your request is approved</h2>' +
-        '<p>Your owner has approved your personal Virtual Lab VM. Provisioning can now begin.</p>' +
+        '<p>Your owner has approved your personal Virtual Lab VM. The system has started VM setup; open your dashboard to watch progress. If VM capacity is full, your approved request remains queued.</p>' +
         siwButton_(dashboardUrl, "Open My Virtual Lab") + '</div>'
     };
   }
