@@ -15,6 +15,8 @@ function sameOrigin(req){
 }
 import {createHmac,timingSafeEqual} from "node:crypto";
 import {Sandbox} from "@vercel/sandbox";
+import {USER_VM_BOOTSTRAP} from "../lib/user-vm-bootstrap.js";
+import {DESKTOP_RUNTIME} from "../lib/desktop-runtime.js";
 const COOKIE="siw_owner_session";
 const TTL=12*60*60;
 function secret(){const s=process.env.SIW_SESSION_SECRET;if(!s)throw new Error("Owner session service is not configured.");return s;}
@@ -36,6 +38,69 @@ function setCookie(res){
 function clearCookie(res){res.setHeader("Set-Cookie",COOKIE+"=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");}
 function send(res,status,data){res.statusCode=status;res.setHeader("Content-Type","application/json; charset=utf-8");res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");res.end(JSON.stringify(data));}
 function body(req){if(req.body&&typeof req.body==="object")return req.body;if(typeof req.body==="string"){try{return JSON.parse(req.body)}catch{}}return {};}
+
+async function ownerFleetCall(action,data={}){
+ const base=(process.env.SUPABASE_URL||"").replace(/\\/+$/, "");
+ const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY;
+ const serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
+ if(!base||!key||!serviceToken)throw new Error("Owner VM fleet service is not configured.");
+ const response=await fetch(base+"/functions/v1/owner-fleet",{
+  method:"POST",
+  headers:{apikey:key,Authorization:"Bearer "+serviceToken,"Content-Type":"application/json"},
+  body:JSON.stringify({action,...data}),cache:"no-store",
+  signal:AbortSignal.timeout(20000)
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(result.error||"Owner VM fleet service returned "+response.status);
+ return result;
+}
+function userVncPassword(userId){
+ const master=process.env.SIW_VNC_MASTER_SECRET;
+ if(!master)throw new Error("Per-user desktop security is not configured.");
+ return createHmac("sha256",master).update(userId).digest("base64url").slice(0,8);
+}
+async function provisionApprovedRequest(requestId){
+ let claimed=null;
+ try{
+  const claim=await ownerFleetCall("claim-approved-request",{id:requestId,capacity:Number(process.env.SIW_MAX_USER_VMS||8)});
+  if(!claim.canWork)return {started:false,queued:!!claim.queued,message:claim.message||"Approved request is queued."};
+  claimed=claim.request;
+  const userId=claimed.user_id;
+  const name="siw-user-"+userId.replace(/-/g,"").slice(0,20);
+  const region=process.env.SIW_SANDBOX_REGION||"bom1";
+  const password=userVncPassword(userId);
+  const box=await Sandbox.getOrCreate({
+   name,resume:true,region,resources:{vcpus:2},architecture:"amd64",
+   networkPolicy:"allow-all",ports:[8080,8081],
+   timeout:Number(process.env.SIW_SANDBOX_TIMEOUT_MS||1200000),
+   persistent:true,snapshotExpiration:0,keepLastSnapshots:{count:3,expiration:0},
+   env:{SIW_VNC_PASSWORD:password},
+   tags:{app:"super-it-world-vm",ownerUserId:userId,managedBy:"siw-owner-approval",osProfile:"siw-lxqt-v1"},
+   onCreate:async sbx=>{
+    await sbx.fs.writeFile("/vercel/sandbox/siw-bootstrap-user-vm.sh",USER_VM_BOOTSTRAP);
+    await sbx.fs.writeFile("/vercel/sandbox/siw-start-desktop",DESKTOP_RUNTIME);
+    await sbx.runCommand({cmd:"bash",args:["-lc","chmod +x /vercel/sandbox/siw-bootstrap-user-vm.sh /vercel/sandbox/siw-start-desktop && nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null &"],detached:true});
+   },
+   onResume:async sbx=>{
+    await sbx.fs.writeFile("/vercel/sandbox/siw-start-desktop",DESKTOP_RUNTIME);
+    await sbx.runCommand({cmd:"bash",args:["-lc","chmod +x /vercel/sandbox/siw-start-desktop; if [ ! -f /var/lib/siw/bootstrap-complete ] && [ -x /vercel/sandbox/siw-bootstrap-user-vm.sh ] && ! pgrep -af '[s]iw-bootstrap-user-vm.sh' >/dev/null 2>&1; then nohup bash /vercel/sandbox/siw-bootstrap-user-vm.sh >/tmp/siw-bootstrap.log 2>&1 </dev/null & elif [ -f /var/lib/siw/bootstrap-complete ]; then nohup /vercel/sandbox/siw-start-desktop >/tmp/siw-desktop.log 2>&1 </dev/null & fi"],env:{SIW_VNC_PASSWORD:password},detached:true});
+   }
+  });
+  const test=await box.runCommand({cmd:"bash",args:["-lc","test -f /var/lib/siw/bootstrap-complete"]});
+  const ready=test.exitCode===0;
+  if(!ready){
+   const failed=await box.runCommand({cmd:"bash",args:["-lc","test -f /var/lib/siw/bootstrap-failed"]});
+   if(failed.exitCode===0)throw new Error("Super IT World OS installation failed. Check the sandbox bootstrap log.");
+  }
+  await ownerFleetCall("save-approved-request",{requestId,sandboxName:name,region,status:ready?"ready":"provisioning"});
+  return {started:true,ready,sandbox:name,region,message:ready?"The approved VM is ready.": "The approved VM has started and the operating system is still installing."};
+ }catch(error){
+  if(claimed){
+   try{await ownerFleetCall("fail-approved-request",{id:requestId,message:String(error?.message||"VM provisioning failed").slice(0,300)});}catch(_){}
+  }
+  throw error;
+ }
+}
 
 export default async function handler(req,res){
  if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,405,{error:"Use POST."});}
@@ -98,20 +163,22 @@ export default async function handler(req,res){
   }catch(e){return send(res,502,{error:"Personal VM termination failed: "+String(e.message||"Unknown error").slice(0,180)});}
  }
  if(payload.action==="request-list"||payload.action==="approve-request"||payload.action==="reject-request"){
-  const base=(process.env.SUPABASE_URL||"").replace(/\\/+$/, ""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
-  if(!base||!key||!serviceToken)return send(res,503,{error:"Owner VM request service is not configured."});
   try{
-   const upstream=await fetch(base+"/functions/v1/owner-fleet",{
-    method:"POST",
-    headers:{apikey:key,Authorization:"Bearer "+serviceToken,"Content-Type":"application/json"},
-    body:JSON.stringify(payload),
-    cache:"no-store",
-    signal:AbortSignal.timeout(15000)
-   });
-   const data=await upstream.json().catch(()=>({}));
-   if(!upstream.ok)return send(res,upstream.status,{error:data.error||"Owner VM request action failed.",status:data.status});
+   const data=await ownerFleetCall(payload.action,payload);
+   if(payload.action==="approve-request"&&data.ok){
+    try{
+     const provisioning=await provisionApprovedRequest(String(payload.id||""));
+     data.provisioning=provisioning;
+     data.message=provisioning.started
+      ? (provisioning.ready?"Request approved. The VM is ready.":"Request approved and VM provisioning has started.")
+      : (provisioning.queued?"Request approved and queued until VM capacity is available.":(provisioning.message||"Request approved."));
+    }catch(e){
+     data.provisioning={started:false,status:"failed",error:String(e?.message||"VM provisioning failed").slice(0,300)};
+     data.message="Request approved, but VM provisioning failed: "+data.provisioning.error;
+    }
+   }
    return send(res,200,data);
-  }catch(e){return send(res,502,{error:"Owner VM request service is temporarily unavailable."});}
+  }catch(e){return send(res,502,{error:String(e?.message||"Owner VM request service is unavailable.").slice(0,250)});}
  }
  if(payload.action==="user-vm-list"||payload.action==="user-vm-stop"){
   const base=(process.env.SUPABASE_URL||"").replace(/\/+$/, ""),key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY,serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
