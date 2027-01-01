@@ -115,8 +115,10 @@ async function loadRequests(){
    const actions=r.status==="pending"
     ? '<div class="row" style="margin-top:12px"><button class="primary" data-approve-request="'+fleetEsc(r.id)+'">✓ Approve</button><button class="danger" data-reject-request="'+fleetEsc(r.id)+'">✕ Reject</button></div>'
     : '<div class="small muted" style="margin-top:10px">No action available · '+status+'</div>';
-   return '<div class="info-row" style="display:block;padding:16px 0"><div class="row" style="justify-content:space-between;align-items:flex-start"><div style="min-width:0"><b>'+name+fleetEsc(r.email||"Unknown user")+'</b><div class="small muted">Submitted '+fleetEsc(fleetFormatTime(r.created_at))+'</div><div class="small muted mono">Request '+fleetEsc(r.id)+'</div></div><span class="tag">'+status+'</span></div>'+reason+error+actions+'</div>';
+   return '<div class="info-row" id="vm-request-'+fleetEsc(r.id)+'" style="display:block;padding:16px 0"><div class="row" style="justify-content:space-between;align-items:flex-start"><div style="min-width:0"><b>'+name+fleetEsc(r.email||"Unknown user")+'</b><div class="small muted">Submitted '+fleetEsc(fleetFormatTime(r.created_at))+'</div><div class="small muted mono">Request '+fleetEsc(r.id)+'</div></div><span class="tag">'+status+'</span></div>'+reason+error+actions+'</div>';
   }).join("");
+  const requestedId=new URLSearchParams(location.search).get("request");
+  if(requestedId){const target=document.getElementById("vm-request-"+requestedId);if(target)target.scrollIntoView({behavior:"smooth",block:"center"});}
  }catch(e){$("requestCount").textContent="Unavailable";host.textContent="Could not load VM requests: "+e.message}
 }
 $("refreshRequestsBtn").addEventListener("click",loadRequests);
