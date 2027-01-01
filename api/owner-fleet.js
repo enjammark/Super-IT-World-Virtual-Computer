@@ -40,7 +40,7 @@ function send(res,status,data){res.statusCode=status;res.setHeader("Content-Type
 function body(req){if(req.body&&typeof req.body==="object")return req.body;if(typeof req.body==="string"){try{return JSON.parse(req.body)}catch{}}return {};}
 
 async function ownerFleetCall(action,data={}){
- const base=(process.env.SUPABASE_URL||"").replace(/\\/+$/, "");
+ const base=(process.env.SUPABASE_URL||"").replace(/\/+$/, "");
  const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY;
  const serviceToken=process.env.SIW_OWNER_FLEET_TOKEN;
  if(!base||!key||!serviceToken)throw new Error("Owner VM fleet service is not configured.");
