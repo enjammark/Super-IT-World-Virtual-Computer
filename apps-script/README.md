@@ -28,6 +28,6 @@ Request emails link to `/owner.html?tab=requests&request=<request-id>`. The link
 
 ## VM provisioning
 
-A request is first stored as `pending`. The VM provisioner only claims `approved` requests. When the user dashboard is open, it checks for approval every 15 seconds and starts provisioning after an owner decision.
+A request is first stored as `pending`. The VM provisioner only claims `approved` requests. The owner approval endpoint attempts to start provisioning immediately. If VM capacity is full, the request remains approved and queued; the user's dashboard can retry when the capacity window expires.
 
 A successful approval email does not mean the VM has finished provisioning. Vercel Sandbox capacity/billing limits must also permit a new machine.
