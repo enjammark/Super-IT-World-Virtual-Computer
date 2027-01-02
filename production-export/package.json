@@ -1,0 +1,6 @@
+{
+  "name": "super-it-world-virtual-lab-export",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Reference snapshot of the deployed Virtual Lab UI; not a complete deployable source tree."
+}
